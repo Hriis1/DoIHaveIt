@@ -9,7 +9,7 @@ const source = readFileSync(new URL('../src/screens/account/account.js', import.
   .replace(/^import .*\r?\n/gm, '').replace('export function mountAccountScreen', 'function mountAccountScreen')
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-function mount(remove = async () => {}) {
+function mount(remove = async () => {}, logout = async () => {}) {
   const nodes = new Map()
   const node = selector => {
     if (!nodes.has(selector)) {
@@ -33,6 +33,7 @@ function mount(remove = async () => {}) {
       subscribeCreditBalance: () => () => {},
       refreshCredits: async () => ({ id: 3, email: 'user@example.com', credits: 12 }),
       deleteAccount: async password => { calls.push(password); await remove() },
+      logOut: logout,
     },
   }
   runInNewContext(source + '\nthis.mount = mountAccountScreen', context)
@@ -41,6 +42,33 @@ function mount(remove = async () => {}) {
   })
   return { node, calls, navigation, unmount }
 }
+
+test('logout disables duplicate clicks and returns to login even after leaving the screen', async () => {
+  let finish
+  let calls = 0
+  const ui = mount(undefined, () => { calls++; return new Promise(resolve => { finish = resolve }) })
+  await settle()
+  ui.node('.account-logout').emit()
+  ui.node('.account-logout').emit()
+  assert.equal(calls, 1)
+  assert.equal(ui.node('.account-logout').disabled, true)
+  assert.equal(ui.node('.account-delete').disabled, true)
+  ui.unmount()
+  finish()
+  await settle()
+  assert.deepEqual(ui.navigation, [['login']])
+})
+
+test('logout cleanup errors are shown and the button allows retry', async () => {
+  const ui = mount(undefined, async () => { throw new Error('Please retry logout.') })
+  await settle()
+  ui.node('.account-logout').emit()
+  await settle()
+  assert.equal(ui.node('.account-error').textContent, 'Please retry logout.')
+  assert.equal(ui.node('.account-logout').disabled, false)
+  assert.deepEqual(ui.navigation, [])
+  ui.unmount()
+})
 
 test('confirmation requires a password; cancel and Android Back clear it without deleting', async () => {
   const ui = mount()

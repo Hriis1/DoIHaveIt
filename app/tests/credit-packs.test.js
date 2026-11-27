@@ -5,14 +5,14 @@ mock.module('@capacitor/core', { namedExports: { Capacitor: {} } })
 mock.module('@revenuecat/purchases-capacitor', { namedExports: { Purchases: {} } })
 const { createCreditPacks } = await import('../src/modules/creditPacks.js')
 
-function setup({ platform = 'android', configure = async () => {}, getOfferings, purchasePackage = async () => ({ transaction: { transactionIdentifier: 'order1' } }) } = {}) {
+function setup({ platform = 'android', configure = async () => {}, logOut = async () => {}, getOfferings, purchasePackage = async () => ({ transaction: { transactionIdentifier: 'order1' } }) } = {}) {
   const calls = []
   const store = createCreditPacks({
     capacitor: { getPlatform: () => platform },
     purchases: {
       configure: async options => { calls.push(['configure', options]); await configure() },
       logIn: async options => { calls.push(['login', options]) },
-      logOut: async () => { calls.push(['logout']) },
+      logOut: async () => { calls.push(['logout']); await logOut() },
       purchasePackage: async options => { calls.push(['purchase', options]); return purchasePackage(options) },
       getOfferings: getOfferings ?? (async () => ({ current: { availablePackages: [
         { identifier: 'credits_600', product: { priceString: '4,99 €' } },
@@ -24,6 +24,36 @@ function setup({ platform = 'android', configure = async () => {}, getOfferings,
   })
   return { ...store, calls }
 }
+
+test('logout clears purchase state and forces identification even if SDK logout fails', async () => {
+  for (const fails of [false, true]) {
+    const store = setup({ logOut: async () => { if (fails) throw new Error('offline') } })
+    await store.getCreditPacks(12)
+    await store.purchaseCreditPack(12, 'credits_100')
+    await store.logOutCreditPacks()
+    assert.equal(store.getPendingPurchase(12), undefined)
+    assert.deepEqual(store.calls.at(-1), ['logout'])
+    await assert.rejects(store.purchaseCreditPack(13, 'credits_100'), /Reload/)
+    assert.deepEqual(store.calls.at(-1), ['login', { appUserID: '13' }])
+    await store.getCreditPacks(13)
+    assert.equal((await store.purchaseCreditPack(13, 'credits_100')).status, 'purchased')
+  }
+  const unused = setup()
+  await unused.logOutCreditPacks()
+  assert.deepEqual(unused.calls, [])
+})
+
+test('logout cannot interrupt an active purchase', async () => {
+  let finish
+  const store = setup({ purchasePackage: () => new Promise(resolve => { finish = resolve }) })
+  await store.getCreditPacks(12)
+  const purchase = store.purchaseCreditPack(12, 'credits_100')
+  await new Promise(resolve => setImmediate(resolve))
+  await assert.rejects(store.logOutCreditPacks(), /wait for the current purchase/)
+  finish({ transaction: { transactionIdentifier: 'order' } })
+  await purchase
+  assert.equal(store.getPendingPurchase(12), 'order')
+})
 
 test('packs come from the current offering with localized prices and known credit amounts', async () => {
   const store = setup()

@@ -31,8 +31,9 @@ export function createAuthApi(request = fetch) {
         typeof result?.error === 'string' && result.error.trim() ? result.error : 'Authentication failed. Please try again.', response.status
       )
       signal?.throwIfAborted()
-      if (action === 'delete') {
-        if (result?.success !== true) throw new AuthRequestError('The server did not confirm account deletion. Please try again.')
+      if (action === 'delete' || action === 'logout') {
+        if (result?.success !== true) throw new AuthRequestError(action === 'delete'
+          ? 'The server did not confirm account deletion. Please try again.' : 'The server did not confirm logout.')
         return { success: true }
       }
       const user = result?.user

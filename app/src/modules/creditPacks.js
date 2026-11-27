@@ -84,6 +84,23 @@ export function createCreditPacks({ purchases = Purchases, capacitor = Capacitor
       pending = result.catch(() => {})
       return result
     },
+    async logOutCreditPacks() {
+      if (buying || deletingUserId) throw new Error('Please wait for the current purchase operation to finish.')
+      deletingUserId = 'logout'
+      try {
+        await pending
+        if (configured && currentUserId) {
+          try { await purchases.logOut() } catch {
+            // Local logout still completes; the next account must identify again.
+          }
+        }
+      } finally {
+        currentUserId = undefined
+        packages.clear()
+        confirmations.clear()
+        deletingUserId = undefined
+      }
+    },
     async prepareCreditPacksForDeletion(userId) {
       if (buying || deletingUserId) throw new Error('Please wait for the current purchase operation to finish.')
       const id = String(userId)
@@ -110,4 +127,4 @@ export function createCreditPacks({ purchases = Purchases, capacitor = Capacitor
   }
 }
 
-export const { getCreditPacks, purchaseCreditPack, isPurchasing, getPendingPurchase, clearPendingPurchase, prepareCreditPacksForDeletion } = createCreditPacks()
+export const { getCreditPacks, purchaseCreditPack, isPurchasing, getPendingPurchase, clearPendingPurchase, prepareCreditPacksForDeletion, logOutCreditPacks } = createCreditPacks()

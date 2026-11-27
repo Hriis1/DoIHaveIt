@@ -12,6 +12,80 @@ const user = { id: 4, email: 'user@example.com', credits: 12 }
 const token = 'a'.repeat(64)
 const credentials = { email: user.email, password: 'Password!8', confirmPassword: 'Password!8' }
 
+test('logout API posts the bearer token without credentials and validates confirmation', async () => {
+  let response = Response.json({ success: true })
+  const api = createAuthApi(async (url, options) => {
+    assert.ok(url.endsWith('/auth/logout'))
+    assert.equal(options.method, 'POST')
+    assert.equal(options.headers.Authorization, `Bearer ${token}`)
+    assert.equal(options.body, undefined)
+    return response
+  })
+  assert.deepEqual(await api('logout', { token }), { success: true })
+  response = Response.json({})
+  await assert.rejects(api('logout', { token }), /did not confirm logout/)
+})
+
+test('logout clears login and badge after both successful and failed server revocation', async () => {
+  for (const offline of [false, true]) {
+    const calls = []
+    const f = fixture(async (action, options) => {
+      if (action === 'logout') {
+        calls.push(['logout', options.token])
+        if (offline) throw new Error('offline')
+        return { success: true }
+      }
+      return { user, token }
+    }, undefined, async () => { calls.push(['purchases']) })
+    await f.auth.signIn('login', credentials)
+    const balances = []
+    f.auth.subscribeCreditBalance(value => balances.push(value))
+    await f.auth.logOut()
+    assert.deepEqual(calls, [['purchases'], ['logout', token]])
+    assert.equal(f.token, null)
+    assert.equal(f.cached, null)
+    assert.equal(await f.auth.getCurrentUser(), null)
+    assert.deepEqual(balances, [null])
+    await f.auth.signIn('login', credentials)
+    assert.deepEqual(await f.auth.getCurrentUser(), user)
+  }
+})
+
+test('logout blocks duplicates and ignores balance responses from the previous login', async () => {
+  let finishBalance
+  let finishLogout
+  const f = fixture(async action => {
+    if (action === 'me') return new Promise(resolve => { finishBalance = resolve })
+    if (action === 'logout') return new Promise(resolve => { finishLogout = resolve })
+    return { user, token }
+  })
+  await f.auth.signIn('login', credentials)
+  const balance = f.auth.refreshCredits()
+  await new Promise(resolve => setImmediate(resolve))
+  const logout = f.auth.logOut()
+  await new Promise(resolve => setImmediate(resolve))
+  await assert.rejects(f.auth.logOut(), /already in progress/)
+  finishLogout({ success: true })
+  await logout
+  await f.auth.signIn('login', credentials)
+  finishBalance({ user: { ...user, credits: 999 } })
+  assert.equal(await balance, undefined)
+  assert.equal(f.cached.credits, user.credits)
+})
+
+test('logout attempts both local removals and allows cleanup retry', async () => {
+  const f = fixture()
+  await f.auth.signIn('login', credentials)
+  const removeToken = f.tokens.deleteSessionToken
+  f.tokens.deleteSessionToken = async () => { throw new Error('storage unavailable') }
+  await assert.rejects(f.auth.logOut(), /clear your saved login/)
+  assert.equal(f.cached, null)
+  assert.equal(await f.auth.getCurrentUser(), null)
+  f.tokens.deleteSessionToken = removeToken
+  await f.auth.logOut()
+  assert.equal(f.token, null)
+})
+
 test('forms require filled fields, valid email, registration password rules and matching confirmation', () => {
   assert.equal(validateCredentials(credentials, true), null)
   assert.equal(validateCredentials({ ...credentials, email: ' USER@example.COM ' }, true), null)
@@ -65,7 +139,7 @@ test('auth API aborts pending requests and does not expose transport errors', as
   await assert.rejects(createAuthApi(async () => { throw new Error('secret transport details') })('me', { token }), /Could not connect/)
 })
 
-function fixture(api = async () => ({ user, token }), preparePurchases = async () => () => {}) {
+function fixture(api = async () => ({ user, token }), preparePurchases = async () => () => {}, logoutPurchases = async () => {}) {
   let cached = null
   let savedToken = null
   const tokens = { getSessionToken: async () => savedToken, saveSessionToken: async value => { savedToken = value },
@@ -73,7 +147,7 @@ function fixture(api = async () => ({ user, token }), preparePurchases = async (
   const users = { getCurrentUser: async () => cached, saveCurrentUser: async value => { cached = value },
     updateCurrentUserCredits: async (id, credits) => { if (cached?.id === id) cached = { ...cached, credits } },
     deleteCurrentUser: async () => { cached = null } }
-  return { auth: createAuth({ api, tokens, users, preparePurchases, isNative: true }), tokens, users,
+  return { auth: createAuth({ api, tokens, users, preparePurchases, logoutPurchases, isNative: true }), tokens, users,
     get cached() { return cached }, get token() { return savedToken } }
 }
 

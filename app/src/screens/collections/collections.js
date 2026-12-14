@@ -1,6 +1,7 @@
 import './collections.css'
 import html from './collections.html?raw'
 import { createPopup } from '../../modules/popup.js'
+import { deleteSavedItemPhoto } from '../../modules/itemPhotos.js'
 import { getCollections, addCollection, deleteCollection } from '../../repositories/collectionRepo.js'
 
 export function mountCollectionsScreen(container, { isNative, databaseReady, navigate }) {
@@ -76,7 +77,7 @@ export function mountCollectionsScreen(container, { isNative, databaseReady, nav
           selectedCollection = collection
           showError(deleteError, '')
           screen.querySelector('#delete-description').textContent =
-            `“${collection.name}” will be removed. This cannot be undone.`
+            `“${collection.name}”, its items, and their saved photos will be removed. This cannot be undone.`
           deletePopup.open()
         })
         return card
@@ -139,12 +140,23 @@ export function mountCollectionsScreen(container, { isNative, databaseReady, nav
     setBusy(true)
     showError(deleteError, '')
     try {
-      await deleteCollection(selectedCollection.id)
+      const photos = await deleteCollection(selectedCollection.id)
+      // Remove the app's photo copies only after the database deletion commits.
+      let photoError = false
+      for (const photo of photos) {
+        try { await deleteSavedItemPhoto(photo) } catch (error) {
+          console.error('Could not delete a collection item photo:', error)
+          photoError = true
+        }
+      }
       if (!active) return
       setBusy(false)
       deletePopup.close()
       await loadCollections()
-      if (active) newButton.focus()
+      if (active) {
+        if (photoError) showError(screenError, 'Collection deleted, but some saved photos could not be removed.')
+        newButton.focus()
+      }
     } catch (error) {
       if (!active) return
       console.error('Could not delete collection:', error)

@@ -18,5 +18,23 @@ export async function addCollection(name) {
 }
 
 export async function deleteCollection(id) {
-  return withDatabaseAccess(database => database.run('DELETE FROM collections WHERE id = ?;', [id]))
+  return withDatabaseAccess(async database => {
+    await database.beginTransaction()
+    try {
+      // Only return photos that no other collection still uses.
+      const { values } = await database.query(`
+        SELECT DISTINCT image FROM items
+        WHERE collection_id = ? AND image IS NOT NULL AND image NOT IN (
+          SELECT image FROM items WHERE collection_id <> ? AND image IS NOT NULL
+        );
+      `, [id, id])
+      await database.run('DELETE FROM items WHERE collection_id = ?;', [id], false)
+      await database.run('DELETE FROM collections WHERE id = ?;', [id], false)
+      await database.commitTransaction()
+      return (values ?? []).map(item => item.image)
+    } catch (error) {
+      await database.rollbackTransaction()
+      throw error
+    }
+  })
 }

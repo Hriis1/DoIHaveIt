@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { hashPassword, hashSessionToken, verifyPassword } from '../src/auth/credentials.js'
 import { authFixture, credentials } from './auth-fixture.js'
 
-test('registration creates a zero-credit user and hashed 256-bit session expiring in 30 days', async t => {
+test('registration creates a user with bonus credits and a hashed 256-bit session expiring in 30 days', async t => {
   const { request, database, limitKeys } = authFixture(t)
   const before = Date.now()
   const response = await request('register', { body: { ...credentials, email: ' User@Example.COM ' } })
@@ -12,7 +12,7 @@ test('registration creates a zero-credit user and hashed 256-bit session expirin
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*')
   const result = await response.json()
   assert.deepEqual(Object.keys(result).sort(), ['token', 'user'])
-  assert.deepEqual(result.user, { id: 1, email: credentials.email, credits: 0 })
+  assert.deepEqual(result.user, { id: 1, email: credentials.email, credits: 300 })
   assert.match(result.token, /^[a-f0-9]{64}$/)
   const user = database.prepare('SELECT * FROM users').get()
   assert.notEqual(user.password_hash, credentials.password)
@@ -27,6 +27,24 @@ test('registration creates a zero-credit user and hashed 256-bit session expirin
   assert.ok(expires <= Date.now() + 30 * 86400000)
   assert.deepEqual(limitKeys, ['192.0.2.1'])
   assert.equal(JSON.stringify(result).includes('password'), false)
+})
+
+test('registration bonus applies through user ID 120 and is awarded only at registration', async t => {
+  const { request, database } = authFixture(t)
+  database.exec("INSERT INTO sqlite_sequence (name, seq) VALUES ('users', 119);")
+  const eligible = await request('register', { body: credentials })
+  assert.equal(eligible.status, 201)
+  assert.deepEqual((await eligible.json()).user, { id: 120, email: credentials.email, credits: 300 })
+
+  const next = { ...credentials, email: 'next@example.com' }
+  const ineligible = await request('register', { body: next })
+  assert.equal(ineligible.status, 201)
+  assert.deepEqual((await ineligible.json()).user, { id: 121, email: next.email, credits: 0 })
+
+  assert.equal((await request('register', { body: credentials })).status, 409)
+  const login = await request('login', { body: credentials })
+  assert.equal(login.status, 200)
+  assert.equal((await login.json()).user.credits, 300)
 })
 
 test('login keeps other devices signed in and me reads current credits without extending expiry', async t => {

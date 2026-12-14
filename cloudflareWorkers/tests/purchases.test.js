@@ -24,6 +24,8 @@ const purchaseSchema = `
 async function setup(t) {
   const fixture = authFixture(t)
   fixture.database.exec(purchaseSchema)
+  // Keep purchase balance assertions independent of the registration bonus.
+  fixture.database.exec("INSERT INTO sqlite_sequence (name, seq) VALUES ('users', 120);")
   const { user, token } = await (await fixture.request('register', { body: credentials })).json()
   const env = { ...fixture.env, REVENUECAT_APP_ID: 'app123', REVENUECAT_WEBHOOK_SECRET: 'test-secret' }
   const event = { id: 'event1', type: 'NON_RENEWING_PURCHASE', app_id: 'app123', app_user_id: String(user.id),

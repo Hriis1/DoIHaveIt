@@ -37,7 +37,7 @@ test('account deletion removes only its purchases, every session and wallet afte
   assert.equal((await f.request('me', { token: f.first.token })).status, 401)
   const recreated = await (await f.request('register', { body: credentials })).json()
   assert.notEqual(recreated.user.id, f.first.user.id)
-  assert.equal(recreated.user.credits, 0)
+  assert.equal(recreated.user.credits, 300)
 })
 
 test('no purchases and no RevenueCat customer do not prevent deletion', async t => {

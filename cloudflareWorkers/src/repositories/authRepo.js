@@ -1,5 +1,12 @@
 import { AuthError } from '../auth/errors.js'
 
+function prepareRegistrationBonus(database, email, upToUserId) {
+  return database.prepare(`
+    UPDATE users SET credits = credits + ?
+    WHERE email = ? AND id <= ?;
+  `).bind(300, email, upToUserId)
+}
+
 export function createAuthRepository(database) {
   return {
     getUserByEmail: email => database.prepare(`
@@ -8,18 +15,22 @@ export function createAuthRepository(database) {
 
     registerUser: async ({ email, passwordHash, tokenHash, expiresAt }) => {
       try {
-        // Creating the account and its first session must succeed or roll back together
-        const [created] = await database.batch([
+        // Create the account, grant any bonus, and create the first session in one transaction.
+        const uptoUserId = 120 // Only grant the bonus to the first 120 users.
+        const results = await database.batch([
           database.prepare(`
-            INSERT INTO users (email, password_hash) VALUES (?, ?)
-            RETURNING id, email, credits;
+            INSERT INTO users (email, password_hash) VALUES (?, ?);
           `).bind(email, passwordHash),
+          prepareRegistrationBonus(database, email, uptoUserId),
           database.prepare(`
             INSERT INTO sessions (user_id, token_hash, expires_at)
             SELECT id, ?, ? FROM users WHERE email = ?;
           `).bind(tokenHash, expiresAt, email),
+          database.prepare(`
+            SELECT id, email, credits FROM users WHERE email = ?;
+          `).bind(email),
         ])
-        return created.results[0]
+        return results.at(-1).results[0]
       } catch (error) {
         if (/UNIQUE constraint failed: users.email/i.test(`${error.message} ${error.cause?.message ?? ''}`)) {
           throw new AuthError('An account with this email already exists.', 409)

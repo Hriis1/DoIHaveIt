@@ -208,6 +208,14 @@ button:disabled {
   color: var(--danger-text);
 }
 
+.privacy-policy-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--accent);
+}
+
 /* Keep modal forms above the app and within the keyboard's available space */
 dialog {
   position: fixed;

@@ -112,10 +112,21 @@
 }
 
 .catalogs-screen .catalog-description {
-  margin: 0;
   padding: 0 18px 18px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.catalogs-screen .catalog-description p {
+  margin: 0;
+}
+
+.catalogs-screen .catalog-description p + p {
+  margin-top: 8px;
+}
+
+.catalogs-screen .catalog-description a {
+  color: var(--accent);
 }
 
 .catalogs-screen .catalogs-help-heading {

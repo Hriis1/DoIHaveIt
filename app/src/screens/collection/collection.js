@@ -269,13 +269,14 @@ export function mountCollectionScreen(container, { collection, isNative, databas
   }
 
   async function renderProductResult(session, product) {
-    const inCollection = product ? await isProductInCollection(product.id, collection.id) : false
+    const savedProduct = product?.id != null
+    const inCollection = savedProduct ? await isProductInCollection(product.id, collection.id) : false
     if (!isCurrentDraft(session)) return
     session.inCollection = inCollection
     showManualFields(false)
     scanResultTitle.textContent = inCollection
       ? `${product.name} already in collection`
-      : product ? 'Product found in catalog' : 'Unrecognized product'
+      : savedProduct ? 'Product found in catalog' : product ? 'AI product match' : 'Unrecognized product'
     scanResultDismiss.hidden = !inCollection
     scanResultAiSearch.hidden = Boolean(product)
     scanResultManual.hidden = scanResultActions.hidden = Boolean(product)
@@ -300,11 +301,8 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     scanResultTitle.textContent = 'Searching for product…'
     try {
       const product = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
-      await databaseReady
       if (!isCurrentDraft(session)) return
-      const resolved = await resolveAiProduct(session.barcode, product, { signal: session.lookupController.signal })
-      if (!isCurrentDraft(session)) return
-      await renderProductResult(session, resolved)
+      await renderProductResult(session, product)
     } catch (error) {
       if (!isCurrentDraft(session)) return
       scanResultTitle.textContent = 'Unrecognized product'
@@ -355,6 +353,7 @@ export function mountCollectionScreen(container, { collection, isNative, databas
   async function addScannedProduct() {
     const session = draft
     if (!session || (!session.product && !session.manual) || session.saving || session.inCollection) return
+    const aiPreview = session.product?.id == null ? session.product : null
     let manualProduct
     if (session.manual) {
       manualProduct = { brand: brandInput.value.trim().toLowerCase(), name: nameInput.value.trim().toLowerCase(),
@@ -375,10 +374,11 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     updatePhotoControls(session)
     showPhotoError('')
     try {
-      if (manualProduct) {
+      if (manualProduct || aiPreview) {
         await databaseReady
         if (!isCurrentDraft(session)) return
-        const product = await resolveProduct(session.barcode, manualProduct, { signal: session.lookupController.signal })
+        const resolve = manualProduct ? resolveProduct : resolveAiProduct
+        const product = await resolve(session.barcode, manualProduct ?? aiPreview, { signal: session.lookupController.signal })
         if (!isCurrentDraft(session)) return
         session.product = product
         session.manual = false

@@ -28,7 +28,22 @@ def get_record(line, line_number):
     )
 
 
-def convert(source, output):
+def write_catalog_metadata(database, metadata):
+    database.execute("""
+        CREATE TABLE catalog_metadata (
+            attribution TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            database_license TEXT NOT NULL,
+            license_url TEXT NOT NULL
+        );
+    """)
+    database.execute("""
+        INSERT INTO catalog_metadata (attribution, source_url, database_license, license_url)
+        VALUES (:attribution, :source_url, :database_license, :license_url);
+    """, metadata)
+
+
+def convert(source, output, *, metadata=None):
     source = Path(source).resolve()
     output = Path(output).resolve()
     partial = output.with_name(output.name + ".partial")
@@ -80,6 +95,8 @@ def convert(source, output):
                 database.executemany(statement, batch)
             counts["kept"] = database.total_changes
             counts["duplicates"] = counts["read"] - counts["kept"]
+            if metadata is not None:
+                write_catalog_metadata(database, metadata)
             database.commit()
         except BaseException:
             database.rollback()

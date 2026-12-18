@@ -38,6 +38,12 @@ class BuildCatalogTests(unittest.TestCase):
                 self.assertEqual(json.loads(extracted.read_text(encoding="utf-8").splitlines()[0])["name"], "Coke Classic")
                 with contextlib.closing(sqlite3.connect(database)) as connection:
                     rows = connection.execute("SELECT barcode, brand, name, size FROM catalog_products ORDER BY source_id").fetchall()
+                    notice = connection.execute("SELECT attribution, source_url, database_license, license_url FROM catalog_metadata").fetchall()
+                self.assertEqual(notice, [(
+                    "Open Food Facts contributors", "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz",
+                    "ODbL-1.0", "https://opendatacommons.org/licenses/odbl/1-0/",
+                )])
+                self.assertEqual(summaries["convert"]["counts"]["kept"], expected_count)
                 self.assertEqual(len(rows), expected_count)
                 self.assertEqual(rows[0], ("00123", "coca cola", "classic", "500 ml"))
                 self.assertEqual(summaries["extract"]["category_tags"], sorted(tags) if tags is not None else None)

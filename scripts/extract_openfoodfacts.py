@@ -242,7 +242,7 @@ def extract(source, output, tags=None):
         "attribution": "Open Food Facts contributors",
         "source_url": "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz",
         "database_license": "ODbL-1.0",
-        "license_url": "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/",
+        "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
         "notes": [
             "International coverage; no country filter.",
             "Recognized trailing company words and legal suffixes are removed from each comma-separated brand; internal words and original casing are preserved.",

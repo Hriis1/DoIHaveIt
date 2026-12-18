@@ -30,7 +30,8 @@ def build(source, filename, tags=None):
     # Run sequentially, preserving each script's console output and failure behavior
     extraction_summary = extract(source, extracted, tags=tags)
     normalization_summary = normalize(extracted, normalized)
-    conversion_summary = convert(normalized, database)
+    metadata = {key: extraction_summary[key] for key in ("attribution", "source_url", "database_license", "license_url")}
+    conversion_summary = convert(normalized, database, metadata=metadata)
     return {
         "extract": extraction_summary,
         "normalize": normalization_summary,

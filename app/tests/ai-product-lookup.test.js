@@ -68,6 +68,7 @@ test('own keys bypass credit checks; cache failures and cancellation prevent app
 
 test('AI client sends the barcode with the app key option and returns normalized product fields', async t => {
   const controller = new AbortController()
+  const sources = { citations: [], searchSuggestionsHtml: '<style>.chip { color: blue }</style>' }
   settings.provider = 'openai'
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://doihaveit-api.hrishd.workers.dev/products/lookup')
@@ -76,10 +77,10 @@ test('AI client sends the barcode with the app key option and returns normalized
     assert.equal(options.headers.Authorization, `Bearer ${'a'.repeat(64)}`)
     assert.equal(options.signal, controller.signal)
     assert.deepEqual(JSON.parse(options.body), { barcode: '004062139018352' })
-    return Response.json({ ...product, credits: 0 })
+    return Response.json({ ...product, sources, credits: 0 })
   })
   assert.deepEqual(await lookupProductWithAi('004062139018352', { signal: controller.signal }), {
-    brand: 'марка', name: 'мляко', size: '500 ml',
+    brand: 'марка', name: 'мляко', size: '500 ml', sources,
   })
   assert.equal(getApiKey.mock.callCount(), 0)
   assert.equal(lookupProduct.mock.callCount(), 0)
@@ -95,7 +96,9 @@ test('AI client reads the current selection and sends only that provider’s own
   })
   for (const provider of ['gemini', 'deepseek', 'openai']) {
     settings = { useAppKey: false, provider }
-    assert.deepEqual(await lookupProductWithAi('123'), { brand: 'марка', name: 'мляко', size: '500 ml' })
+    assert.deepEqual(await lookupProductWithAi('123'), {
+      brand: 'марка', name: 'мляко', size: '500 ml', sources: { citations: [], searchSuggestionsHtml: null },
+    })
     assert.deepEqual(lookupProduct.mock.calls.at(-1).arguments[0], {
       barcode: '123', model: provider, apiKey: `test-key-${provider}`, signal: undefined,
     })

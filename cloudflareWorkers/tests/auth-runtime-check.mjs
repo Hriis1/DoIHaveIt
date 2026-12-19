@@ -59,7 +59,7 @@ try {
   await database.prepare('UPDATE users SET credits = 10;').run()
   const found = await lookup()
   assert.equal(found.status, 200, await found.clone().text())
-  assert.deepEqual(await found.json(), { ...product, credits: 0 })
+  assert.deepEqual(await found.json(), { ...product, sources: { citations: [], searchSuggestionsHtml: null }, credits: 0 })
   assert.equal((await lookup()).status, 402)
   await database.prepare('UPDATE users SET credits = 10;').run()
   providerStatus = 503

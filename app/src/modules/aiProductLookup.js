@@ -94,5 +94,9 @@ export async function lookupProductWithAi(barcode, { signal } = {}) {
     brand: product.brand.trim().toLowerCase(),
     name: product.name.trim().toLowerCase(),
     size: product.size === null ? null : product.size.trim().toLowerCase(),
+    sources: {
+      citations: Array.isArray(product.sources?.citations) ? product.sources.citations : [],
+      searchSuggestionsHtml: isText(product.sources?.searchSuggestionsHtml) ? product.sources.searchSuggestionsHtml : null,
+    },
   }
 }

@@ -58,20 +58,23 @@ test('app-key lookup sends the exact barcode, search tool and schema once and ac
   })
   const response = await request({ barcode: ` ${input.barcode} ` }, { GEMINI_API_KEY: ' app-secret ', OPENAI_API_KEY: 'unused-key' })
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { ...product, credits: 990 })
+  assert.deepEqual(await response.json(), { ...product, sources: { citations: [], searchSuggestionsHtml: null }, credits: 990 })
   assert.equal(response.headers.get('access-control-allow-origin'), '*')
   assert.equal(response.headers.get('cache-control'), 'no-store')
   assert.equal(calls, 1)
 })
 
-test('barcode-only lookup preserves null product sizes', async t => {
+test('barcode-only lookup preserves null product sizes and includes Google Search suggestions', async t => {
+  const searchSuggestionsHtml = '<a href="https://www.google.com/search?q=product">Search</a>'
+  const result = answer({ ...product, size: null })
+  result.candidates[0].groundingMetadata = { searchEntryPoint: { renderedContent: searchSuggestionsHtml } }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.headers['x-goog-api-key'], 'app-secret')
-    return json(answer({ ...product, size: null }))
+    return json(result)
   })
   const response = await request()
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { ...product, size: null, credits: 990 })
+  assert.deepEqual(await response.json(), { ...product, size: null, sources: { citations: [], searchSuggestionsHtml }, credits: 990 })
 })
 
 test('validation rejects missing or incorrectly typed fields without calling a provider', async t => {

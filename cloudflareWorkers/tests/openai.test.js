@@ -41,7 +41,7 @@ test('OpenAI sends one caller-key Responses request with required web search and
     assert.deepEqual(format.schema.properties.product.anyOf[0].required, ['brand', 'name', 'size'])
     return json(answer())
   })
-  assert.deepEqual(await request(), product)
+  assert.deepEqual(await request(), { ...product, sources: { citations: [], searchSuggestionsHtml: null } })
   assert.equal(calls, 1)
 })
 
@@ -52,14 +52,17 @@ test('the public route rejects OpenAI options without calling the provider', asy
   }
 })
 
-test('OpenAI extracts raw REST answer blocks, ignoring tool and reasoning output', async t => {
+test('OpenAI extracts answer citations while ignoring tool and reasoning output', async t => {
   const text = JSON.stringify({ product: { brand: ' марка ', name: ' мляко ', size: null } })
+  const citation = { url: 'https://example.com/product', title: 'Source' }
   t.mock.method(globalThis, 'fetch', async () => json({ status: 'completed', output: [
     { type: 'reasoning', summary: [] },
     { type: 'web_search_call', status: 'completed', action: { type: 'search', query: input.barcode } },
-    message([{ type: 'output_text', text: text.slice(0, 15) }, { type: 'output_text', text: text.slice(15), annotations: [] }]),
+    message([{ type: 'output_text', text: text.slice(0, 15) }, { type: 'output_text', text: text.slice(15),
+      annotations: [{ type: 'url_citation', ...citation }, { type: 'file_citation' }] }]),
   ] }))
-  assert.deepEqual(await request(), { brand: 'марка', name: 'мляко', size: null })
+  assert.deepEqual(await request(), { brand: 'марка', name: 'мляко', size: null,
+    sources: { citations: [citation], searchSuggestionsHtml: null } })
 })
 
 test('OpenAI null product remains available through the internal lookup', async t => {

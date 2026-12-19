@@ -42,7 +42,7 @@ export async function lookupProduct({ barcode, model, apiKey, signal }) {
     `Barcode: ${JSON.stringify(barcode.trim())}`,
   ].join('\n')
   try {
-    const { text } = await providers[configuration.provider]({
+    const { text, citations = [], searchSuggestionsHtml = null } = await providers[configuration.provider]({
       model: configuration.model, apiKey, prompt, schema: responseSchema, signal,
     })
     signal?.throwIfAborted()
@@ -63,7 +63,10 @@ export async function lookupProduct({ barcode, model, apiKey, signal }) {
         || !(product.size === null || isText(product.size))) {
       throw new ProductLookupError('AI provider returned invalid product data.')
     }
-    return { brand: product.brand.trim(), name: product.name.trim(), size: product.size?.trim() ?? null }
+    return {
+      brand: product.brand.trim(), name: product.name.trim(), size: product.size?.trim() ?? null,
+      sources: { citations, searchSuggestionsHtml },
+    }
   } catch (error) {
     signal?.throwIfAborted()
     if (error instanceof ProductLookupError) throw error

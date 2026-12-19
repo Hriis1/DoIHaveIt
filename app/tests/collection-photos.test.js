@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createPopup } from '../src/modules/popup.js'
 import { dismissActiveOverlay } from '../src/modules/navigation.js'
+import { renderLookupSources } from '../src/screens/collection/lookupSources.js'
 
 // Exercise popup lifecycle without loading Vite's CSS and raw HTML imports
 const source = readFileSync(new URL('../src/screens/collection/collection.js', import.meta.url), 'utf8')
@@ -18,12 +19,13 @@ const deferred = () => {
 
 function popup({ product = { id: 7, name: 'Product', brand: 'Brand', size: null }, inCollection = false, items = [] } = {}) {
   const nodes = new Map()
+  const openedLinks = []
   const node = selector => {
     if (!nodes.has(selector)) {
       const listeners = new Map()
       const attributes = new Map()
       nodes.set(selector, {
-        hidden: false, disabled: false, open: false, textContent: '', value: '', children: [],
+        hidden: false, disabled: false, open: false, textContent: '', value: '', children: [], style: {},
         addEventListener(event, handler) {
           if (!listeners.has(event)) listeners.set(event, new Set())
           listeners.get(event).add(handler)
@@ -33,12 +35,14 @@ function popup({ product = { id: 7, name: 'Product', brand: 'Brand', size: null 
         emit(event = 'click', data = {}) { for (const handler of listeners.get(event) ?? []) handler({ target: this, preventDefault() {}, ...data }) },
         setAttribute: (name, value) => attributes.set(name, value),
         getAttribute: name => attributes.get(name),
+        click() { openedLinks.push(this.href) },
         focus() { this.focused = true },
         contains(target) { return target === this || this.children.includes(target) },
         replaceChildren(...children) {
           this.children = children.length === 1 && children[0].isFragment ? children[0].children : children
         },
-        append(child) { this.children.push(child) },
+        append(...children) { this.children.push(...children) },
+        get ownerDocument() { return context.document },
         querySelector(child) { return child === '[role="option"]'
           ? this.children.find(option => option.getAttribute('role') === 'option') : node(`${selector} ${child}`) },
         querySelectorAll() { return this.children.filter(option => option.getAttribute('role') === 'option') },
@@ -76,8 +80,8 @@ function popup({ product = { id: 7, name: 'Product', brand: 'Brand', size: null 
   let save = async (photo, insert) => { await insert('item-photos/saved.jpg'); deleted.push(photo) }
   let created = 0
   const context = {
-    html: '', createPopup, AbortController, console: { error() {} },
-    document: { createElement: tag => node(`created-${tag}-${created++}`), createDocumentFragment: () => ({ isFragment: true, children: [],
+    html: '', createPopup, renderLookupSources, AbortController, console: { error() {} },
+    document: { body: node('document-body'), createElement: tag => node(`created-${tag}-${created++}`), createDocumentFragment: () => ({ isFragment: true, children: [],
       appendChild(child) { this.children.push(child) } }) },
     getProductByBarcode: async () => product,
     getProductBrands: (...args) => brands(...args),
@@ -103,7 +107,7 @@ function popup({ product = { id: 7, name: 'Product', brand: 'Brand', size: null 
     collection: { id: 3, name: 'Collection' }, isNative: items.length > 0, databaseReady: Promise.resolve(), navigate() {},
   })
   return {
-    node, deleted, inserted, resolved, memberships, unmount, removed, deletedSaved,
+    node, deleted, inserted, resolved, memberships, unmount, removed, deletedSaved, openedLinks,
     remove: callback => { remove = callback },
     scan: async (barcode = '123') => { scan(barcode); await settle() },
     ai: callback => { lookup = callback },
@@ -702,6 +706,7 @@ test('AI lookup prevents duplicate requests and saves the barcode association on
   await ui.scan('004062139018352')
   const pending = deferred()
   const product = { brand: 'brand', name: 'product', size: '500 ml' }
+  const citation = { title: 'Manufacturer page', url: 'https://example.com/product' }
   let calls = 0
   ui.ai((barcode, { signal }) => {
     calls++
@@ -714,7 +719,7 @@ test('AI lookup prevents duplicate requests and saves the barcode association on
   assert.equal(calls, 1)
   assert.equal(ui.node('.scan-result-ai-search').disabled, true)
   assert.equal(ui.node('#scan-result-title').textContent, 'Searching for product…')
-  pending.resolve(product)
+  pending.resolve({ ...product, sources: { citations: [citation, citation, { url: 'javascript:invalid' }] } })
   await settle()
   assert.deepEqual(ui.resolved, [])
   assert.deepEqual(ui.memberships, [])
@@ -725,6 +730,13 @@ test('AI lookup prevents duplicate requests and saves the barcode association on
   assert.equal(ui.node('.scan-product-brand').textContent, 'brand')
   assert.equal(ui.node('.scan-product-name').textContent, 'product')
   assert.equal(ui.node('.scan-product-size').textContent, '500 ml')
+  const sources = ui.node('.scan-lookup-sources')
+  assert.equal(sources.hidden, false)
+  assert.equal(sources.children[0].textContent, 'Sources')
+  const items = sources.children[1].children
+  assert.equal(items.length, 1)
+  assert.equal(items[0].children[0].href, citation.url)
+  assert.equal(items[0].children[0].textContent, citation.title)
   assert.equal(ui.node('#item-search').value, 'existing search')
   ui.node('.scan-result-add').emit()
   assert.equal(ui.node('.scan-photo-error').textContent, 'Photo required')
@@ -739,6 +751,37 @@ test('AI lookup prevents duplicate requests and saves the barcode association on
   assert.deepEqual(ui.memberships, [[9, 3]])
   assert.deepEqual(ui.inserted, [[3, 9, 'item-photos/saved.jpg']])
   assert.equal(ui.node('.scan-result-dialog').open, false)
+})
+
+test('AI preview renders Google Search suggestions in a sandbox and clears them on a new scan', async () => {
+  const ui = popup({ product: null })
+  await ui.scan()
+  const searchSuggestionsHtml = '<a href="https://www.google.com/search?q=product">Search</a>'
+  ui.ai(async () => ({ brand: 'brand', name: 'product', size: null, sources: { searchSuggestionsHtml } }))
+  ui.node('.scan-result-ai-search').emit()
+  await settle()
+  const panel = ui.node('.scan-lookup-sources')
+  assert.equal(panel.hidden, false)
+  assert.equal(panel.children.length, 1)
+  const frame = panel.children[0]
+  assert.equal(frame.title, 'Google Search suggestions')
+  assert.equal(frame.getAttribute('sandbox'), 'allow-same-origin')
+  assert.ok(frame.srcdoc.includes(searchSuggestionsHtml))
+  let onWidgetClick
+  frame.contentDocument = { body: { offsetHeight: 48 }, addEventListener: (_event, handler) => { onWidgetClick = handler } }
+  frame.emit('load')
+  assert.equal(frame.style.height, '48px')
+  for (const url of ['https://example.com/', 'javascript:invalid', 'https://www.google.com/search?q=product']) {
+    let cancelled = false
+    onWidgetClick({ target: { closest: () => ({ getAttribute: () => url }) }, preventDefault: () => { cancelled = true } })
+    assert.equal(cancelled, true)
+  }
+  assert.deepEqual(ui.openedLinks, ['https://www.google.com/search?q=product'])
+  assert.deepEqual(ui.resolved, [])
+  await ui.scan('new-barcode')
+  assert.equal(panel.hidden, true)
+  assert.deepEqual(panel.children, [])
+  ui.unmount()
 })
 
 test('adding an AI match already in the collection shows the owned-product popup without adding a duplicate', async () => {

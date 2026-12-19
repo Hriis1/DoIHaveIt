@@ -383,6 +383,38 @@
   overflow-wrap: anywhere;
 }
 
+.collection-screen .scan-lookup-sources {
+  margin-top: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.collection-screen .scan-lookup-sources + .scan-product-details {
+  margin-top: 12px;
+}
+
+.collection-screen .scan-lookup-sources p,
+.collection-screen .scan-lookup-sources ul {
+  margin: 0 0 4px;
+}
+
+.collection-screen .scan-lookup-sources ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
+}
+
+.collection-screen .scan-lookup-sources a {
+  color: var(--accent);
+}
+
+.collection-screen .scan-search-suggestions {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border: 0;
+}
+
 .collection-screen .scan-product-photo-row {
   align-items: center;
 }

@@ -8,6 +8,7 @@ import { getProductByBarcode, getProductBrands, getProductNames, getProductSizes
 import { createScanner } from '../../modules/scan/scan.js'
 import { selectItemPhoto, deleteTemporaryPhoto, saveItemPhoto, deleteSavedItemPhoto } from '../../modules/itemPhotos.js'
 import { lookupProductWithAi } from '../../modules/aiProductLookup.js'
+import { renderLookupSources } from './lookupSources.js'
 
 const pageSize = 12
 
@@ -34,6 +35,7 @@ export function mountCollectionScreen(container, { collection, isNative, databas
   const scanResultError = screen.querySelector('.scan-result-error')
   const buyCredits = screen.querySelector('.scan-result-buy-credits')
   const scanResultProduct = screen.querySelector('.scan-result-product')
+  const scanSources = screen.querySelector('.scan-lookup-sources')
   const scanProductBrand = screen.querySelector('.scan-product-brand')
   const scanProductName = screen.querySelector('.scan-product-name')
   const scanProductSize = screen.querySelector('.scan-product-size')
@@ -160,6 +162,7 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     // A pending save owns its files until its database operation finishes
     if (!draft.saving) void deleteTemporaryPhoto(draft.photo)
     draft = undefined
+    renderLookupSources(scanSources)
     scanRequest++
   }
 
@@ -300,9 +303,10 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     buyCredits.hidden = true
     scanResultTitle.textContent = 'Searching for product…'
     try {
-      const product = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
+      const { sources, ...product } = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
       if (!isCurrentDraft(session)) return
       await renderProductResult(session, product)
+      if (isCurrentDraft(session)) renderLookupSources(scanSources, sources)
     } catch (error) {
       if (!isCurrentDraft(session)) return
       scanResultTitle.textContent = 'Unrecognized product'

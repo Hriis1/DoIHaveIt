@@ -18,7 +18,9 @@ export async function callDeepSeek({ model, apiKey, prompt, schema, signal }) {
   if (result?.type !== 'message' || result.role !== 'assistant' || result.stop_reason !== 'end_turn' || !Array.isArray(result.content)) {
     throw new ProductLookupError('AI provider returned an incomplete response.')
   }
-  const text = result.content.filter(part => part.type === 'text' && typeof part.text === 'string')
-    .map(part => part.text).join('')
-  return { text }
+  const answer = result.content.filter(part => part.type === 'text' && typeof part.text === 'string')
+  const citations = answer.flatMap(part => Array.isArray(part.citations) ? part.citations : [])
+    .filter(citation => citation?.type === 'web_search_result_location')
+    .map(({ title, url }) => ({ title, url }))
+  return { text: answer.map(part => part.text).join(''), citations }
 }

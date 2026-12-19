@@ -17,5 +17,5 @@ export async function callGemini({ model, apiKey, prompt, schema, signal }) {
   }
   const text = candidate.content.parts.filter(part => !part.thought && typeof part.text === 'string')
     .map(part => part.text).join('')
-  return { text }
+  return { text, searchSuggestionsHtml: candidate.groundingMetadata?.searchEntryPoint?.renderedContent }
 }

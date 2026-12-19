@@ -38,7 +38,7 @@ export async function lookupProduct({ barcode, model, apiKey, signal }) {
     'Return only JSON matching the provided schema.',
     `Barcode: ${JSON.stringify(barcode)}`,
   ].join('\n')
-  const { text } = await providers[configuration.provider]({
+  const { text, citations = [], searchSuggestionsHtml = null } = await providers[configuration.provider]({
     model: configuration.model, apiKey, prompt, schema: responseSchema, signal,
   })
 
@@ -58,5 +58,8 @@ export async function lookupProduct({ barcode, model, apiKey, signal }) {
       || !(product.size === null || isText(product.size))) {
     throw new ProductLookupError('AI provider returned invalid product data.')
   }
-  return { brand: product.brand.trim(), name: product.name.trim(), size: product.size?.trim() ?? null }
+  return {
+    brand: product.brand.trim(), name: product.name.trim(), size: product.size?.trim() ?? null,
+    sources: { citations, searchSuggestionsHtml },
+  }
 }

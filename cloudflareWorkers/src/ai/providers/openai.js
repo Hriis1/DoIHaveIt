@@ -34,10 +34,12 @@ export async function callOpenAI({ model, apiKey, prompt, schema, signal }) {
         || message.content.some(part => part?.type === 'refusal'))) {
       throw new ProductLookupError('AI provider returned an incomplete response.')
     }
-    const text = messages.flatMap(message => message.content)
+    const answer = messages.flatMap(message => message.content)
       .filter(part => part?.type === 'output_text' && typeof part.text === 'string')
-      .map(part => part.text).join('')
-    return { text }
+    const citations = answer.flatMap(part => Array.isArray(part.annotations) ? part.annotations : [])
+      .filter(annotation => annotation?.type === 'url_citation')
+      .map(({ title, url }) => ({ title, url }))
+    return { text: answer.map(part => part.text).join(''), citations }
   } catch (error) {
     if (error instanceof ProductLookupError) throw error
     if (error.name === 'TimeoutError' || error.name === 'AbortError') {

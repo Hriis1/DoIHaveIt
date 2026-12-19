@@ -38,7 +38,7 @@ test('DeepSeek sends one direct non-streaming lookup with caller key, bounded se
     assert.deepEqual(schema.properties.product.anyOf[0].required, ['brand', 'name', 'size'])
     return json(answer())
   })
-  assert.deepEqual(await request(), product)
+  assert.deepEqual(await request(), { ...product, sources: { citations: [], searchSuggestionsHtml: null } })
   assert.equal(calls, 1)
 })
 
@@ -49,16 +49,19 @@ test('the public route rejects DeepSeek options without calling the provider', a
   }
 })
 
-test('DeepSeek collects answer text blocks and ignores thinking and search metadata', async t => {
+test('DeepSeek collects answer citations and ignores thinking and uncited search results', async t => {
   const value = { brand: ' марка ', name: ' мляко ', size: null }
   const text = JSON.stringify({ product: value })
+  const citation = { url: 'https://example.com/product', title: null }
   t.mock.method(globalThis, 'fetch', async () => json({ ...answer(), content: [
     { type: 'thinking', thinking: 'private reasoning' },
     { type: 'server_tool_use', name: 'web_search', input: { query: input.barcode } },
-    { type: 'web_search_tool_result', content: [] },
-    { type: 'text', text: text.slice(0, 15) }, { type: 'text', text: text.slice(15) },
+    { type: 'web_search_tool_result', content: [{ url: 'https://example.com/uncited' }] },
+    { type: 'text', text: text.slice(0, 15) },
+    { type: 'text', text: text.slice(15), citations: [{ type: 'web_search_result_location', ...citation }] },
   ] }))
-  assert.deepEqual(await request(), { brand: 'марка', name: 'мляко', size: null })
+  assert.deepEqual(await request(), { brand: 'марка', name: 'мляко', size: null,
+    sources: { citations: [citation], searchSuggestionsHtml: null } })
 })
 
 test('DeepSeek no-match remains available through the internal lookup', async t => {

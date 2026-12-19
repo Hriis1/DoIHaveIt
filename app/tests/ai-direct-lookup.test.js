@@ -9,16 +9,23 @@ const { lookupProduct } = await import('../src/modules/ai/directProductLookup.js
 const { ProductLookupError } = await import('../src/modules/ai/errors.js')
 
 const product = { brand: ' Brand ', name: ' Product ', size: ' 330 ml ' }
+const citation = { url: 'https://example.com/product', title: 'Product' }
+const searchSuggestionsHtml = '<a href="https://www.google.com/search?q=product">Search</a>'
 const answers = {
-  gemini: text => ({ candidates: [{ finishReason: 'STOP', content: { parts: [
+  gemini: text => ({ candidates: [{ finishReason: 'STOP', groundingMetadata: {
+    searchEntryPoint: { renderedContent: searchSuggestionsHtml },
+  }, content: { parts: [
     { thought: true, text: 'not the answer' }, { text },
   ] } }] }),
   deepseek: text => ({ type: 'message', role: 'assistant', stop_reason: 'end_turn', content: [
-    { type: 'server_tool_use', name: 'web_search' }, { type: 'text', text },
+    { type: 'server_tool_use', name: 'web_search' },
+    { type: 'text', text, citations: [{ type: 'web_search_result_location', ...citation }] },
   ] }),
   openai: text => ({ status: 'completed', output: [
     { type: 'web_search_call', status: 'completed' },
-    { type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text }] },
+    { type: 'message', role: 'assistant', status: 'completed', content: [
+      { type: 'output_text', text, annotations: [{ type: 'url_citation', ...citation }] },
+    ] },
   ] }),
 }
 const input = model => ({ barcode: ' 070847891857 ', model, apiKey: 'test-only-key' })
@@ -84,7 +91,10 @@ test('all providers send the Worker-equivalent request through native HTTP and v
       assert.equal(schema.properties.product.anyOf[0].additionalProperties, false)
       return { status: 200, data: answers[model](JSON.stringify({ product })) }
     })
-    assert.deepEqual(await lookupProduct(input(model)), { brand: 'Brand', name: 'Product', size: '330 ml' })
+    const sources = model === 'gemini'
+      ? { searchSuggestionsHtml, citations: [] }
+      : { searchSuggestionsHtml: null, citations: [citation] }
+    assert.deepEqual(await lookupProduct(input(model)), { brand: 'Brand', name: 'Product', size: '330 ml', sources })
     assert.equal(request.mock.callCount(), Object.keys(answers).indexOf(model) + 1)
   }
 })

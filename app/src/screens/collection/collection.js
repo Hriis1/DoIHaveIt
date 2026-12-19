@@ -7,7 +7,7 @@ import { getCollectionItems, addCollectionItem, removeCollectionItem } from '../
 import { getProductByBarcode, getProductBrands, getProductNames, getProductSizes, isProductInCollection, resolveProduct, resolveAiProduct } from '../../repositories/productRepo.js'
 import { createScanner } from '../../modules/scan/scan.js'
 import { selectItemPhoto, deleteTemporaryPhoto, saveItemPhoto, deleteSavedItemPhoto } from '../../modules/itemPhotos.js'
-import { lookupProductWithAi } from '../../modules/aiProductLookup.js'
+// import { lookupProductWithAi } from '../../modules/aiProductLookup.js'
 import { renderLookupSources } from './lookupSources.js'
 
 const pageSize = 12
@@ -303,7 +303,18 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     buyCredits.hidden = true
     scanResultTitle.textContent = 'Searching for product…'
     try {
-      const { sources, ...product } = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
+      // Temporarily use sample data to test how sources look on Android.
+      // const { sources, ...product } = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
+      const { sources, ...product } = {
+        brand: 'Example Brand',
+        name: 'Strawberry Drink',
+        size: '330 ml',
+        sources: {
+          citations: [{ title: 'Example product page', url: 'https://example.com/' }],
+          searchSuggestionsHtml: null,
+          // searchSuggestionsHtml: '<a href="https://www.google.com/search?q=strawberry+drink">Search on Google</a>',
+        },
+      }
       if (!isCurrentDraft(session)) return
       await renderProductResult(session, product)
       if (isCurrentDraft(session)) renderLookupSources(scanSources, sources)

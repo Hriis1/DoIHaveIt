@@ -303,20 +303,8 @@ export function mountCollectionScreen(container, { collection, isNative, databas
     buyCredits.hidden = true
     scanResultTitle.textContent = 'Searching for product…'
     try {
-      // Temporarily use sample data to test how sources look on Android.
-      // const { sources, ...product } = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
-      const { sources, ...product } = {
-        brand: 'Example Brand',
-        name: 'Strawberry Drink',
-        size: '330 ml',
-        sources: {
-          citations: [
-            { title: 'Example product page', url: 'https://example.com/' },
-            { title: 'Example retailer listing', url: 'https://example.org/' },
-          ],
-          searchSuggestionsHtml: null,
-        },
-      }
+      const { sources, ...product } = await lookupProductWithAi(session.barcode, { signal: session.lookupController.signal })
+      
       if (!isCurrentDraft(session)) return
       await renderProductResult(session, product)
       if (isCurrentDraft(session)) renderLookupSources(scanSources, sources)

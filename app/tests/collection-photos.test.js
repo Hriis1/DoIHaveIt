@@ -732,8 +732,9 @@ test('AI lookup prevents duplicate requests and saves the barcode association on
   assert.equal(ui.node('.scan-product-size').textContent, '500 ml')
   const sources = ui.node('.scan-lookup-sources')
   assert.equal(sources.hidden, false)
-  assert.equal(sources.children[0].textContent, 'Sources')
-  const items = sources.children[1].children
+  assert.equal(sources.open, true)
+  const content = sources.querySelector('.scan-lookup-source-content')
+  const items = content.children[0].children
   assert.equal(items.length, 1)
   assert.equal(items[0].children[0].href, citation.url)
   assert.equal(items[0].children[0].textContent, citation.title)
@@ -761,9 +762,11 @@ test('AI preview renders Google Search suggestions in a sandbox and clears them 
   ui.node('.scan-result-ai-search').emit()
   await settle()
   const panel = ui.node('.scan-lookup-sources')
+  const content = panel.querySelector('.scan-lookup-source-content')
   assert.equal(panel.hidden, false)
-  assert.equal(panel.children.length, 1)
-  const frame = panel.children[0]
+  assert.equal(panel.open, true)
+  assert.equal(content.children.length, 1)
+  const frame = content.children[0]
   assert.equal(frame.title, 'Google Search suggestions')
   assert.equal(frame.getAttribute('sandbox'), 'allow-same-origin')
   assert.ok(frame.srcdoc.includes(searchSuggestionsHtml))
@@ -780,7 +783,33 @@ test('AI preview renders Google Search suggestions in a sandbox and clears them 
   assert.deepEqual(ui.resolved, [])
   await ui.scan('new-barcode')
   assert.equal(panel.hidden, true)
-  assert.deepEqual(panel.children, [])
+  assert.equal(panel.open, false)
+  assert.deepEqual(content.children, [])
+  ui.unmount()
+})
+
+test('Sources disclosure is below the photo and opens afresh for either kind of source', () => {
+  const html = readFileSync(new URL('../src/screens/collection/collection.html', import.meta.url), 'utf8')
+  const disclosure = '<details class="scan-lookup-sources" hidden>'
+  assert.ok(html.indexOf(disclosure) > html.indexOf('<div class="scan-product-photo-row">'))
+  assert.ok(html.includes('<summary>Sources</summary>'))
+
+  const ui = popup({ product: null })
+  const panel = ui.node('.scan-lookup-sources')
+  const content = panel.querySelector('.scan-lookup-source-content')
+  renderLookupSources(panel, { citations: [{ title: 'Source', url: 'https://example.com/product' }] })
+  assert.equal(panel.open, true)
+  assert.equal(content.children.length, 1)
+
+  panel.open = false
+  renderLookupSources(panel, { searchSuggestionsHtml: '<a href="https://www.google.com/search?q=product">Search</a>' })
+  assert.equal(panel.open, true)
+  assert.equal(content.children.length, 1)
+
+  renderLookupSources(panel)
+  assert.equal(panel.open, false)
+  assert.equal(panel.hidden, true)
+  assert.deepEqual(content.children, [])
   ui.unmount()
 })
 

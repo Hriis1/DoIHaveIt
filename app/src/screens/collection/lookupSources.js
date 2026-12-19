@@ -20,7 +20,8 @@ function createSearchSuggestions(document, html) {
   frame.addEventListener('load', () => {
     const widget = frame.contentDocument
     if (!widget?.body) return
-    frame.style.height = `${widget.body.offsetHeight}px`
+    const height = widget.body.offsetHeight
+    if (height > 0) frame.style.height = `${height}px`
     widget.addEventListener('click', event => {
       const link = event.target.closest?.('a[href]')
       if (!link) return
@@ -40,17 +41,7 @@ function createSearchSuggestions(document, html) {
   return frame
 }
 
-export function renderLookupSources(panel, { citations = [], searchSuggestionsHtml } = {}) {
-  panel.replaceChildren()
-  panel.hidden = true
-  if (!searchSuggestionsHtml && !citations.length) return
-  const document = panel.ownerDocument
-  if (searchSuggestionsHtml) {
-    panel.append(createSearchSuggestions(document, searchSuggestionsHtml))
-    panel.hidden = false
-    return
-  }
-
+function createCitationList(document, citations) {
   const list = document.createElement('ul')
   const shown = new Set()
   for (const citation of citations) {
@@ -65,9 +56,23 @@ export function renderLookupSources(panel, { citations = [], searchSuggestionsHt
     item.append(link)
     list.append(item)
   }
-  if (!shown.size) return
-  const label = document.createElement('p')
-  label.textContent = 'Sources'
-  panel.append(label, list)
+  return shown.size ? list : null
+}
+
+export function renderLookupSources(panel, { citations = [], searchSuggestionsHtml } = {}) {
+  const content = panel.querySelector('.scan-lookup-source-content')
+  content.replaceChildren()
+  panel.hidden = true
+  panel.open = false
+  if (!searchSuggestionsHtml && !citations.length) return
+
+  const document = panel.ownerDocument
+  const sources = searchSuggestionsHtml
+    ? createSearchSuggestions(document, searchSuggestionsHtml)
+    : createCitationList(document, citations)
+  if (!sources) return
+
+  panel.open = true
   panel.hidden = false
+  content.append(sources)
 }

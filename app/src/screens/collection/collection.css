@@ -389,18 +389,22 @@
   overflow-wrap: anywhere;
 }
 
-.collection-screen .scan-lookup-sources + .scan-product-details {
-  margin-top: 12px;
+.collection-screen .scan-lookup-sources summary {
+  padding-block: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-.collection-screen .scan-lookup-sources p,
-.collection-screen .scan-lookup-sources ul {
-  margin: 0 0 4px;
+.collection-screen .scan-lookup-sources summary::marker {
+  color: var(--accent);
 }
 
 .collection-screen .scan-lookup-sources ul {
   display: grid;
   gap: 6px;
+  margin: 0 0 4px;
   padding-inline-start: 20px;
 }
 

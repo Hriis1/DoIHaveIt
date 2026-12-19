@@ -310,9 +310,21 @@ export function mountCollectionScreen(container, { collection, isNative, databas
         name: 'Strawberry Drink',
         size: '330 ml',
         sources: {
-          citations: [{ title: 'Example product page', url: 'https://example.com/' }],
-          searchSuggestionsHtml: null,
-          // searchSuggestionsHtml: '<a href="https://www.google.com/search?q=strawberry+drink">Search on Google</a>',
+          citations: [],
+          searchSuggestionsHtml: `
+            <style>
+              .suggestions { display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
+              .suggestions a {
+                flex: none; padding: 8px 12px; border: 1px solid;
+                border-radius: 24px; color: LinkText; font: 14px sans-serif;
+                text-decoration: none; white-space: nowrap;
+              }
+            </style>
+            <nav class="suggestions" aria-label="Sample Google Search suggestions">
+              <a href="https://www.google.com/search?q=strawberry+drink">Strawberry drink</a>
+              <a href="https://www.google.com/search?q=example+brand+strawberry+drink">Example Brand strawberry drink</a>
+              <a href="https://www.google.com/search?q=strawberry+drink+330+ml">Strawberry drink 330 ml</a>
+            </nav>`,
         },
       }
       if (!isCurrentDraft(session)) return

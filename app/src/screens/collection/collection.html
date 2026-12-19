@@ -74,9 +74,6 @@
               </div>
             </dd>
           </div>
-        </dl>
-        <div class="scan-lookup-sources" hidden></div>
-        <dl class="scan-product-details">
           <div class="scan-product-photo-row">
             <dt>Photo</dt>
             <dd class="scan-photo-controls">
@@ -89,6 +86,10 @@
           </div>
         </dl>
         <p class="error scan-photo-error" id="scan-photo-error" role="alert" hidden></p>
+        <details class="scan-lookup-sources" hidden>
+          <summary>Sources</summary>
+          <div class="scan-lookup-source-content"></div>
+        </details>
       </div>
       <button class="primary-button scan-result-add" type="button" hidden>Add to collection</button>
       <button class="primary-button scan-result-dismiss" type="button" hidden>Close</button>

@@ -16,7 +16,7 @@ export async function handleTesterReset(request, env) {
   const expected = Buffer.from(secret)
   const supplied = Buffer.from(request.headers.get('X-Admin-Key') ?? '')
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-    return jsonResponse({ error: 'Tester reset is unauthorized.' }, 401)
+    return jsonResponse({ error: 'Access denied.' }, 401)
   }
 
   try {

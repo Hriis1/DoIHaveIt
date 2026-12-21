@@ -10,7 +10,8 @@ export const schema = `
     password_hash TEXT NOT NULL,
     credits INTEGER NOT NULL DEFAULT 0 CHECK (typeof(credits) = 'integer' AND credits >= 0),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_tester INTEGER NOT NULL DEFAULT 0 CHECK (is_tester IN (0, 1))
   );
   CREATE TABLE sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

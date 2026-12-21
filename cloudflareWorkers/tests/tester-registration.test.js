@@ -32,6 +32,7 @@ test('tester registration checks the secret and returns a usable session and pas
   const { user, token, password } = await response.json()
   assert.deepEqual(user, { id: 1, email: 'doIHaveItTest1@test.com', credits: 600 })
   assert.match(password, /^[A-Za-z0-9_-]{8}$/)
+  assert.equal(database.prepare('SELECT is_tester FROM users WHERE id = ?').get(user.id).is_tester, 1)
   assert.notEqual(database.prepare('SELECT password_hash FROM users').get().password_hash, password)
   assert.deepEqual(await (await request('me', { token })).json(), { user })
   const login = await request('login', { body: { email: user.email.toLowerCase(), password } })

@@ -51,8 +51,8 @@ export function createAuthRepository(database) {
           HAVING COALESCE(MAX(slot), 0) < ?;
         `).bind(tokenHash, testerAccountLimit),
         database.prepare(`
-          INSERT INTO users (email, password_hash, credits)
-          SELECT 'doIHaveItTest' || slot || '@test.com', ?, ? FROM tester_registrations WHERE claim = ?;
+          INSERT INTO users (email, password_hash, credits, is_tester)
+          SELECT 'doIHaveItTest' || slot || '@test.com', ?, ?, 1 FROM tester_registrations WHERE claim = ?;
         `).bind(passwordHash, testerCredits, tokenHash),
         database.prepare(`
           INSERT INTO sessions (user_id, token_hash, expires_at)

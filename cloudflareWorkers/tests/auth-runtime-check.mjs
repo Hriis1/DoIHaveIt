@@ -79,6 +79,7 @@ try {
   assert.equal(tester.status, 201, await tester.clone().text())
   const testerAccount = await tester.json()
   assert.deepEqual(testerAccount.user, { id: 2, email: 'doIHaveItTest1@test.com', credits: 600 })
+  assert.equal((await database.prepare('SELECT is_tester FROM users WHERE id = ?').bind(testerAccount.user.id).first()).is_tester, 1)
   assert.match(testerAccount.password, /^[A-Za-z0-9_-]{8}$/)
   assert.equal((await request('me', { token: testerAccount.token })).status, 200)
   console.log('Native runtime check passed: account and tester registration, D1 rollback, authenticated lookup, deduction, and refund.')

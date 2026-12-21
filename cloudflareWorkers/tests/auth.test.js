@@ -15,6 +15,7 @@ test('registration creates a user with bonus credits and a hashed 256-bit sessio
   assert.deepEqual(result.user, { id: 1, email: credentials.email, credits: 300 })
   assert.match(result.token, /^[a-f0-9]{64}$/)
   const user = database.prepare('SELECT * FROM users').get()
+  assert.equal(user.is_tester, 0)
   assert.notEqual(user.password_hash, credentials.password)
   assert.match(user.password_hash, /^sha256\$[a-f0-9]{32}\$[a-f0-9]{64}$/)
   assert.equal(verifyPassword(credentials.password, user.password_hash), true)

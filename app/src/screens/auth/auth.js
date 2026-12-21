@@ -96,12 +96,20 @@ export function mountAuthScreen(container, { navigate, mode = 'login', message =
   testerButton.addEventListener('click', () => {
     if (busy || !active || testerButton.hidden) return
     error.hidden = true
-    return signIn(() => auth.signInAsTester({ signal: request.signal }), 'Creating your tester account…', result => {
+    return signIn(() => auth.signInAsTester({ signal: request.signal }), 'Logging in as tester…', result => {
+      if (!result.password) {
+        finishSignIn(result.user)
+        return
+      }
       testerUser = result.user
       status.textContent = ''
       testerDialog.querySelector('#auth-tester-title').textContent = `You have logged in to a tester account with ${testerUser.credits} credits.`
       testerEmail.textContent = testerUser.email
       testerPassword.textContent = result.password
+      if (result.credentialsSaved === false) {
+        testerDialog.querySelector('#auth-tester-description').textContent =
+          'This device could not save your tester credentials. Please save them before continuing.'
+      }
       testerPopup.open()
     })
   }, { signal: events.signal })

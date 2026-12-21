@@ -13,7 +13,7 @@ function prepareRegistrationBonus(database, email, upToUserId) {
 export function createAuthRepository(database) {
   return {
     getUserByEmail: email => database.prepare(`
-      SELECT id, email, password_hash, credits FROM users WHERE email = ?;
+      SELECT id, email, password_hash, credits, is_tester FROM users WHERE email = ?;
     `).bind(email).first(),
 
     registerUser: async ({ email, passwordHash, tokenHash, expiresAt }) => {
@@ -30,7 +30,7 @@ export function createAuthRepository(database) {
             SELECT id, ?, ? FROM users WHERE email = ?;
           `).bind(tokenHash, expiresAt, email),
           database.prepare(`
-            SELECT id, email, credits FROM users WHERE email = ?;
+            SELECT id, email, credits, is_tester FROM users WHERE email = ?;
           `).bind(email),
         ])
         return results.at(-1).results[0]
@@ -61,7 +61,7 @@ export function createAuthRepository(database) {
           WHERE tester_registrations.claim = ?;
         `).bind(tokenHash, expiresAt, tokenHash),
         database.prepare(`
-          SELECT users.id, users.email, users.credits FROM sessions
+          SELECT users.id, users.email, users.credits, users.is_tester FROM sessions
           JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?;
         `).bind(tokenHash),
       ])

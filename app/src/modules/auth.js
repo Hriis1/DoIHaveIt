@@ -1,11 +1,13 @@
 import { Capacitor } from '@capacitor/core'
-import { requestAuth } from './authApi.js'
+import { AuthRequestError, requestAuth } from './authApi.js'
 import { getSessionToken, saveSessionToken, deleteSessionToken } from './sessionStorage.js'
+import { testerCredentialsStorage } from './testerCredentialsStorage.js'
 import { getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits } from '../repositories/userRepo.js'
 import { prepareCreditPacksForDeletion, logOutCreditPacks } from './creditPacks.js'
 
 export function createAuth({ api = requestAuth, tokens = { getSessionToken, saveSessionToken, deleteSessionToken },
   users = { getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits },
+  testerCredentials = testerCredentialsStorage,
   preparePurchases = prepareCreditPacksForDeletion, logoutPurchases = logOutCreditPacks, isNative = Capacitor.isNativePlatform() } = {}) {
   let memoryUser = null
   let deleting = false
@@ -20,12 +22,17 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
     else memoryUser = user
   }
 
-  async function startSession(action, credentials, signal) {
+  async function requestSignIn(action, credentials, signal) {
     if (loggingOut) throw new Error('Logout is in progress.')
     if (deleting || deletedUser) throw new Error('Finish account-deletion cleanup before signing in.')
+    signal?.throwIfAborted()
     const result = await api(action, { credentials, signal })
     signal?.throwIfAborted()
-    // Never persist a password; only retain the token and the wallet summary
+    return result
+  }
+
+  async function saveSession(result, signal) {
+    signal?.throwIfAborted()
     await tokens.saveSessionToken(result.token)
     try { await saveUser(result.user) } catch {
       await tokens.deleteSessionToken()
@@ -33,7 +40,6 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
     }
     loggedOut = false
     sessionVersion++
-    return result
   }
 
   return {
@@ -76,12 +82,34 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
       for (const listener of creditListeners) listener(updated)
     },
     async signIn(action, credentials, { signal } = {}) {
-      const { user } = await startSession(action, credentials, signal)
-      return user
+      const result = await requestSignIn(action, credentials, signal)
+      await saveSession(result, signal)
+      return result.user
     },
     async signInAsTester({ signal } = {}) {
-      const { user, password } = await startSession('register/tester', undefined, signal)
-      return { user, password }
+      const saved = await testerCredentials.get()
+      signal?.throwIfAborted()
+      if (saved) {
+        let result
+        try {
+          result = await requestSignIn('login', { email: saved.emailTester, password: saved.passwordTester }, signal)
+        } catch (error) {
+          // A connection or server failure must leave the saved account available for another try.
+          signal?.throwIfAborted()
+          if (!(error instanceof AuthRequestError) || error.status !== 401 || error.message !== 'Email or password is incorrect.') throw error
+          await testerCredentials.clear()
+        }
+        if (result) {
+          await saveSession(result, signal)
+          return { user: result.user }
+        }
+      }
+
+      const result = await requestSignIn('register/tester', undefined, signal)
+      let credentialsSaved = true
+      try { await testerCredentials.save(result.user.email, result.password) } catch { credentialsSaved = false }
+      await saveSession(result, signal)
+      return { user: result.user, password: result.password, credentialsSaved }
     },
     async logOut() {
       if (loggingOut || deleting || deletedUser) throw new Error('An account operation is already in progress.')

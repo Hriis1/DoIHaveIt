@@ -45,13 +45,17 @@ export function createAuthApi(request = fetch, testerSecret = buildTesterSecret)
       const user = result?.user
       if (!user || !Number.isSafeInteger(user.id) || user.id <= 0 || typeof user.email !== 'string' || !user.email.trim()
           || !Number.isSafeInteger(user.credits) || user.credits < 0
+          || (Object.hasOwn(user, 'is_tester') && user.is_tester !== 0 && user.is_tester !== 1)
           || (action !== 'me' && (typeof result.token !== 'string' || !/^[a-f0-9]{64}$/.test(result.token)))
           || (registeringTester && (typeof result.password !== 'string' || !/^[A-Za-z0-9_-]{8}$/.test(result.password)))) {
         throw new AuthRequestError('The server returned invalid account data. Please try again.')
       }
       signal?.throwIfAborted()
       return {
-        user: { id: user.id, email: user.email, credits: user.credits },
+        user: {
+          id: user.id, email: user.email, credits: user.credits,
+          ...(Object.hasOwn(user, 'is_tester') ? { is_tester: user.is_tester } : {}),
+        },
         ...(action !== 'me' ? { token: result.token } : {}),
         ...(registeringTester ? { password: result.password } : {}),
       }

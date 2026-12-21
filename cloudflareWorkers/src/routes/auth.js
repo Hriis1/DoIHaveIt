@@ -88,7 +88,7 @@ export async function handleAuth(request, env, action) {
         throw new AuthError('Email or password is incorrect.', 401)
       }
       await repository.createSession(record.id, tokenHash, expiresAt)
-      const user = { id: record.id, email: record.email, credits: record.credits }
+      const user = { id: record.id, email: record.email, credits: record.credits, is_tester: record.is_tester }
       return jsonResponse({ user, token })
     }
 

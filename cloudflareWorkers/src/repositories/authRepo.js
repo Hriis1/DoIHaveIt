@@ -73,7 +73,7 @@ export function createAuthRepository(database) {
     `).bind(userId, tokenHash, expiresAt).run(),
 
     getSessionUser: (tokenHash, now) => database.prepare(`
-      SELECT users.id, users.email, users.credits
+      SELECT users.id, users.email, users.credits, users.is_tester
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?;
     `).bind(tokenHash, now).first(),

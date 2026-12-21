@@ -101,6 +101,7 @@ export async function handleAuth(request, env, action) {
     const user = await repository.getSessionUser(tokenHash, sqlDate(new Date()))
     if (!user) throw new AuthError('Your session has expired or is invalid. Please sign in again.', 401)
     if (action === 'delete') {
+      if (user.is_tester === 1) throw new AuthError('Tester accounts cannot be deleted.', 403)
       if (!env.AUTH_RATE_LIMITER) throw new AuthError('Authentication rate limiter is not configured.', 503)
       const { success } = await env.AUTH_RATE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })
       if (!success) return jsonResponse({ error: 'Too many attempts. Please try again later.' }, 429, { 'Retry-After': '60' })

@@ -26,13 +26,15 @@ export function mountAccountScreen(container, { navigate }) {
     onClose: () => { password.value = ''; deleteError.hidden = true },
   })
   const unsubscribe = auth.subscribeCreditBalance(user => {
-    if (active && user) screen.querySelector('.account-balance').textContent = user.credits.toLocaleString()
+    if (!active || !user) return
+    screen.querySelector('.account-balance').textContent = user.credits.toLocaleString()
+    deleteButton.hidden = user.is_tester === 1
   })
   const addCredit = () => navigate('add-credit')
   const addButton = screen.querySelector('.primary-button')
   addButton.addEventListener('click', addCredit)
   const openDelete = () => {
-    if (loggingOut) return
+    if (loggingOut || deleteButton.hidden) return
     password.value = ''
     deleteError.hidden = true
     popup.open()
@@ -66,7 +68,7 @@ export function mountAccountScreen(container, { navigate }) {
 
   async function deleteAccount(event) {
     event.preventDefault()
-    if (deleting || !active) return
+    if (deleting || !active || deleteButton.hidden) return
     if (!password.value) {
       deleteError.textContent = 'Enter your password.'
       deleteError.hidden = false
@@ -107,6 +109,7 @@ export function mountAccountScreen(container, { navigate }) {
       }
       screen.querySelector('.account-email').textContent = user.email
       screen.querySelector('.account-balance').textContent = user.credits.toLocaleString()
+      deleteButton.hidden = user.is_tester === 1
       screen.querySelector('.account-details').hidden = false
       status.hidden = true
     } catch {

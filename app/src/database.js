@@ -67,7 +67,8 @@ async function openDatabase() {
       id INTEGER PRIMARY KEY,
       email TEXT NOT NULL,
       credits INTEGER NOT NULL DEFAULT 0
-        CHECK (typeof(credits) = 'integer' AND credits >= 0)
+        CHECK (typeof(credits) = 'integer' AND credits >= 0),
+      is_tester INTEGER NOT NULL DEFAULT 0 CHECK (is_tester IN (0, 1))
     );
     -- Allow only one current wallet while preserving its server-assigned user ID
     CREATE UNIQUE INDEX IF NOT EXISTS users_singleton ON users((1));
@@ -134,6 +135,12 @@ async function openDatabase() {
       PRIMARY KEY (brand, name)
     );
   `)
+
+  // Upgrade existing user caches without replacing the saved account.
+  const { values: userColumns } = await database.query('PRAGMA table_info(users);')
+  if (!userColumns.some(column => column.name === 'is_tester')) {
+    await database.execute('ALTER TABLE users ADD COLUMN is_tester INTEGER NOT NULL DEFAULT 0 CHECK (is_tester IN (0, 1));')
+  }
 
   // Build the search index once for existing products, atomically with its triggers
   const { values: searchIndexes } = await database.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'products_search';")

@@ -2,11 +2,13 @@ import { Capacitor } from '@capacitor/core'
 import { AuthRequestError, requestAuth } from './authApi.js'
 import { getSessionToken, saveSessionToken, deleteSessionToken } from './sessionStorage.js'
 import { testerCredentialsStorage } from './testerCredentialsStorage.js'
-import { getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits } from '../repositories/userRepo.js'
+import {
+  getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits, updateCurrentUserFromSession,
+} from '../repositories/userRepo.js'
 import { prepareCreditPacksForDeletion, logOutCreditPacks } from './creditPacks.js'
 
 export function createAuth({ api = requestAuth, tokens = { getSessionToken, saveSessionToken, deleteSessionToken },
-  users = { getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits },
+  users = { getCurrentUser, saveCurrentUser, deleteCurrentUser, updateCurrentUserCredits, updateCurrentUserFromSession },
   testerCredentials = testerCredentialsStorage,
   preparePurchases = prepareCreditPacksForDeletion, logoutPurchases = logOutCreditPacks, isNative = Capacitor.isNativePlatform() } = {}) {
   let memoryUser = null
@@ -59,7 +61,8 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
       if (deleting || deletedUser || version !== sessionVersion) return
       signal?.throwIfAborted()
       const updated = { ...current, credits: result.user.credits }
-      if (isNative) await users.updateCurrentUserCredits(user.id, updated.credits)
+      if (result.user.is_tester !== undefined) updated.is_tester = result.user.is_tester
+      if (isNative) await users.updateCurrentUserFromSession(result.user)
       else memoryUser = updated
       if (deleting || deletedUser || version !== sessionVersion) return
       for (const listener of creditListeners) listener(updated)

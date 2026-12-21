@@ -33,3 +33,10 @@ Desktop.ini
 
 #data
 data/
+
+# Local test suites
+/app/tests/
+/app/android/app/src/test/
+/app/android/app/src/androidTest/
+/cloudflareWorkers/tests/
+/scripts/tests/

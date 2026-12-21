@@ -68,6 +68,16 @@ export function createAuthRepository(database) {
       return results.at(-1).results[0]
     },
 
+    async resetTesters() {
+      // Remove tester data and release every slot in one transaction.
+      await database.batch([
+        database.prepare('DELETE FROM purchases WHERE user_id IN (SELECT id FROM users WHERE is_tester = 1);'),
+        database.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE is_tester = 1);'),
+        database.prepare('DELETE FROM users WHERE is_tester = 1;'),
+        database.prepare('DELETE FROM tester_registrations;'),
+      ])
+    },
+
     createSession: (userId, tokenHash, expiresAt) => database.prepare(`
       INSERT INTO sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?);
     `).bind(userId, tokenHash, expiresAt).run(),

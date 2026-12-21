@@ -3,6 +3,7 @@ import { handleCatalogDownload } from './routes/catalogs.js'
 import { handleProductLookup } from './routes/productLookup.js'
 import { handleAuth } from './routes/auth.js'
 import { handleTesterRegistration } from './routes/authTester.js'
+import { handleTesterReset } from './routes/admin.js'
 import { handleRevenueCat, handlePurchaseStatus } from './routes/purchases.js'
 
 export default {
@@ -12,6 +13,8 @@ export default {
     // Purchase notifications and authenticated confirmation
     if (url.pathname === '/webhooks/revenuecat') return handleRevenueCat(request, env)
     if (url.pathname === '/purchases/status') return handlePurchaseStatus(request, env)
+
+    if (url.pathname === '/admin/reset/tester') return handleTesterReset(request, env)
 
     //Auth routes
     if (url.pathname === '/auth/register/tester') return handleTesterRegistration(request, env)

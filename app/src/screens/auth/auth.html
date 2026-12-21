@@ -15,7 +15,16 @@
       <button class="primary-button auth-submit" type="submit">Log in</button>
     </fieldset>
   </form>
+  <button class="secondary-button auth-tester" type="button" hidden>Log in as tester</button>
   <p class="auth-status" role="status"></p>
   <button class="secondary-button auth-switch" type="button">Create an account</button>
   <a class="privacy-policy-link" href="https://hriis1.github.io/policies/doihaveit/privacy.html">Privacy Policy</a>
+  <dialog class="auth-tester-dialog" aria-labelledby="auth-tester-title" aria-describedby="auth-tester-description">
+    <div class="sheet">
+      <h2 id="auth-tester-title"></h2>
+      <p id="auth-tester-description">Please save this account data in case you log out and need to log in again.</p>
+      <p class="auth-tester-credentials">Email: <span class="auth-tester-email"></span><br>Password: <span class="auth-tester-password"></span></p>
+      <button class="primary-button auth-tester-continue" type="button">Continue</button>
+    </div>
+  </dialog>
 </section>

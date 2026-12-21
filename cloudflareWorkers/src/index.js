@@ -2,6 +2,7 @@ import { respond } from './http.js'
 import { handleCatalogDownload } from './routes/catalogs.js'
 import { handleProductLookup } from './routes/productLookup.js'
 import { handleAuth } from './routes/auth.js'
+import { handleTesterRegistration } from './routes/authTester.js'
 import { handleRevenueCat, handlePurchaseStatus } from './routes/purchases.js'
 
 export default {
@@ -13,6 +14,8 @@ export default {
     if (url.pathname === '/purchases/status') return handlePurchaseStatus(request, env)
 
     //Auth routes
+    if (url.pathname === '/auth/register/tester') return handleTesterRegistration(request, env)
+
     const auth = url.pathname.match(/^\/auth\/(register|login|me|logout|delete)$/)
     if (auth) return handleAuth(request, env, auth[1])
 

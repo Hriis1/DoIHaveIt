@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import worker from '../src/index.js'
 
-// Match the users and sessions tables created through the D1 console
+// Match the auth tables created through the D1 console
 export const schema = `
   PRAGMA foreign_keys = ON;
   CREATE TABLE users (
@@ -21,6 +21,10 @@ export const schema = `
   );
   CREATE INDEX sessions_user_id ON sessions(user_id);
   CREATE INDEX sessions_expires_at ON sessions(expires_at);
+  CREATE TABLE IF NOT EXISTS tester_registrations (
+    slot INTEGER PRIMARY KEY CHECK (slot >= 1),
+    claim TEXT NOT NULL UNIQUE
+  );
 `
 
 export function authFixture(t) {

@@ -20,6 +20,22 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
     else memoryUser = user
   }
 
+  async function startSession(action, credentials, signal) {
+    if (loggingOut) throw new Error('Logout is in progress.')
+    if (deleting || deletedUser) throw new Error('Finish account-deletion cleanup before signing in.')
+    const result = await api(action, { credentials, signal })
+    signal?.throwIfAborted()
+    // Never persist a password; only retain the token and the wallet summary
+    await tokens.saveSessionToken(result.token)
+    try { await saveUser(result.user) } catch {
+      await tokens.deleteSessionToken()
+      throw new Error('Could not save your account on this device. Please try again.')
+    }
+    loggedOut = false
+    sessionVersion++
+    return result
+  }
+
   return {
     getCurrentUser: getUser,
     async refreshCredits({ signal } = {}) {
@@ -60,19 +76,12 @@ export function createAuth({ api = requestAuth, tokens = { getSessionToken, save
       for (const listener of creditListeners) listener(updated)
     },
     async signIn(action, credentials, { signal } = {}) {
-      if (loggingOut) throw new Error('Logout is in progress.')
-      if (deleting || deletedUser) throw new Error('Finish account-deletion cleanup before signing in.')
-      const result = await api(action, { credentials, signal })
-      signal?.throwIfAborted()
-      // Never persist a password; only retain the token and the wallet summary
-      await tokens.saveSessionToken(result.token)
-      try { await saveUser(result.user) } catch {
-        await tokens.deleteSessionToken()
-        throw new Error('Could not save your account on this device. Please try again.')
-      }
-      loggedOut = false
-      sessionVersion++
-      return result.user
+      const { user } = await startSession(action, credentials, signal)
+      return user
+    },
+    async signInAsTester({ signal } = {}) {
+      const { user, password } = await startSession('register/tester', undefined, signal)
+      return { user, password }
     },
     async logOut() {
       if (loggingOut || deleting || deletedUser) throw new Error('An account operation is already in progress.')

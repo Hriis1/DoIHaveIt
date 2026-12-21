@@ -12,6 +12,24 @@ const user = { id: 4, email: 'user@example.com', credits: 12 }
 const token = 'a'.repeat(64)
 const credentials = { email: user.email, password: 'Password!8', confirmPassword: 'Password!8' }
 
+test('tester signup sends a build secret to the tester route and uses the returned session', async () => {
+  const tester = { id: 5, email: 'doIHaveItTest1@test.com', credits: 600 }
+  const password = 'Abc_123-'
+  const api = createAuthApi(async (url, options) => {
+    assert.ok(url.endsWith('/auth/register/tester'))
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(options.headers, { 'X-Tester-Secret': 'test-build-secret' })
+    assert.equal(options.body, undefined)
+    return Response.json({ user: tester, token, password }, { status: 201 })
+  }, 'test-build-secret')
+  const f = fixture(api)
+  assert.deepEqual(await f.auth.signInAsTester(), { user: tester, password })
+  assert.deepEqual(await f.auth.getCurrentUser(), tester)
+
+  const disabled = createAuthApi(() => assert.fail('Made request without build secret'), '')
+  await assert.rejects(disabled('register/tester'), /Tester registration is unavailable/)
+})
+
 test('logout API posts the bearer token without credentials and validates confirmation', async () => {
   let response = Response.json({ success: true })
   const api = createAuthApi(async (url, options) => {

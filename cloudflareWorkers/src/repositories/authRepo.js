@@ -1,5 +1,8 @@
 import { AuthError } from '../auth/errors.js'
 
+export const testerAccountLimit = 20
+const testerCredits = 600
+
 function prepareRegistrationBonus(database, email, upToUserId) {
   return database.prepare(`
     UPDATE users SET credits = credits + ?
@@ -37,6 +40,32 @@ export function createAuthRepository(database) {
         }
         throw error
       }
+    },
+
+    registerTester: async ({ passwordHash, tokenHash, expiresAt }) => {
+      // Keep slot claims after account deletion and roll everything back if creation fails.
+      const results = await database.batch([
+        database.prepare(`
+          INSERT INTO tester_registrations (slot, claim)
+          SELECT COALESCE(MAX(slot), 0) + 1, ? FROM tester_registrations
+          HAVING COALESCE(MAX(slot), 0) < ?;
+        `).bind(tokenHash, testerAccountLimit),
+        database.prepare(`
+          INSERT INTO users (email, password_hash, credits)
+          SELECT 'doIHaveItTest' || slot || '@test.com', ?, ? FROM tester_registrations WHERE claim = ?;
+        `).bind(passwordHash, testerCredits, tokenHash),
+        database.prepare(`
+          INSERT INTO sessions (user_id, token_hash, expires_at)
+          SELECT users.id, ?, ? FROM tester_registrations
+          JOIN users ON users.email = 'doIHaveItTest' || tester_registrations.slot || '@test.com'
+          WHERE tester_registrations.claim = ?;
+        `).bind(tokenHash, expiresAt, tokenHash),
+        database.prepare(`
+          SELECT users.id, users.email, users.credits FROM sessions
+          JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ?;
+        `).bind(tokenHash),
+      ])
+      return results.at(-1).results[0]
     },
 
     createSession: (userId, tokenHash, expiresAt) => database.prepare(`

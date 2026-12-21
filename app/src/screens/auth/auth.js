@@ -1,7 +1,9 @@
 import './auth.css'
 import html from './auth.html?raw'
 import { auth } from '../../modules/auth.js'
+import { testerRegistrationEnabled } from '../../modules/authApi.js'
 import { validateCredentials } from '../../modules/authValidation.js'
+import { createPopup } from '../../modules/popup.js'
 
 export function mountAuthScreen(container, { navigate, mode = 'login', message = '', onAuthenticated } = {}) {
   container.innerHTML = html
@@ -18,9 +20,20 @@ export function mountAuthScreen(container, { navigate, mode = 'login', message =
   const status = screen.querySelector('.auth-status')
   const submit = screen.querySelector('.auth-submit')
   const switchButton = screen.querySelector('.auth-switch')
+  const testerButton = screen.querySelector('.auth-tester')
+  const testerDialog = screen.querySelector('.auth-tester-dialog')
+  const testerEmail = testerDialog.querySelector('.auth-tester-email')
+  const testerPassword = testerDialog.querySelector('.auth-tester-password')
   const title = registering ? 'Register' : 'Log in'
   let active = true
   let busy = false
+  let testerUser
+  const testerPopup = createPopup(testerDialog, {
+    closeButtons: [testerDialog.querySelector('.auth-tester-continue')],
+    onClose: () => {
+      if (active && testerUser) finishSignIn(testerUser)
+    },
+  })
 
   screen.querySelector('#auth-title').textContent = title
   screen.querySelector('.auth-confirm').hidden = !registering
@@ -29,6 +42,7 @@ export function mountAuthScreen(container, { navigate, mode = 'login', message =
   confirm.required = registering
   password.autocomplete = registering ? 'new-password' : 'current-password'
   submit.textContent = title
+  testerButton.hidden = registering || !testerRegistrationEnabled
   switchButton.textContent = registering ? 'Already have an account? Log in' : 'Create an account'
   if (message) { error.textContent = message; error.hidden = false }
 
@@ -36,7 +50,31 @@ export function mountAuthScreen(container, { navigate, mode = 'login', message =
     if (!busy) navigate(registering ? 'login' : 'register')
   }, { signal: events.signal })
 
-  form.addEventListener('submit', async event => {
+  function finishSignIn(user) {
+    onAuthenticated(user)
+    navigate('collections')
+  }
+
+  async function signIn(start, pendingMessage, onSuccess) {
+    busy = fields.disabled = switchButton.disabled = testerButton.disabled = true
+    status.textContent = pendingMessage
+    try {
+      const result = await start()
+      if (!active) return
+      password.value = ''
+      confirm.value = ''
+      onSuccess(result)
+    } catch (failure) {
+      if (active) { error.textContent = failure.message; error.hidden = false }
+    } finally {
+      if (active && !testerDialog.open) {
+        busy = fields.disabled = switchButton.disabled = testerButton.disabled = false
+        status.textContent = ''
+      }
+    }
+  }
+
+  form.addEventListener('submit', event => {
     event.preventDefault()
     if (busy || !active) return
     error.hidden = true
@@ -50,33 +88,31 @@ export function mountAuthScreen(container, { navigate, mode = 'login', message =
       input.focus()
       return
     }
-    busy = true
-    fields.disabled = true
-    switchButton.disabled = true
-    status.textContent = registering ? 'Creating your account…' : 'Logging in…'
-    try {
-      const user = await auth.signIn(mode, { email: email.value.trim().toLowerCase(), password: password.value }, { signal: request.signal })
-      if (!active) return
-      password.value = ''
-      confirm.value = ''
-      onAuthenticated(user)
-      navigate('collections')
-    } catch (failure) {
-      if (active) { error.textContent = failure.message; error.hidden = false }
-    } finally {
-      if (active) {
-        busy = false
-        fields.disabled = false
-        switchButton.disabled = false
-        status.textContent = ''
-      }
-    }
+    const credentials = { email: email.value.trim().toLowerCase(), password: password.value }
+    return signIn(() => auth.signIn(mode, credentials, { signal: request.signal }),
+      registering ? 'Creating your account…' : 'Logging in…', finishSignIn)
+  }, { signal: events.signal })
+
+  testerButton.addEventListener('click', () => {
+    if (busy || !active || testerButton.hidden) return
+    error.hidden = true
+    return signIn(() => auth.signInAsTester({ signal: request.signal }), 'Creating your tester account…', result => {
+      testerUser = result.user
+      status.textContent = ''
+      testerDialog.querySelector('#auth-tester-title').textContent = `You have logged in to a tester account with ${testerUser.credits} credits.`
+      testerEmail.textContent = testerUser.email
+      testerPassword.textContent = result.password
+      testerPopup.open()
+    })
   }, { signal: events.signal })
 
   return () => {
     active = false
     events.abort()
     request.abort()
+    testerPopup.destroy()
+    testerPassword.textContent = ''
+    testerEmail.textContent = ''
     password.value = ''
     confirm.value = ''
     screen.remove()

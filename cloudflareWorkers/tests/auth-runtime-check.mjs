@@ -19,7 +19,7 @@ const runtime = new Miniflare(convertV4MiniflareOptions({
   compatibilityFlags: ['nodejs_compat'],
   d1Databases: { DB: 'auth-check' },
   ratelimits: { AUTH_RATE_LIMITER: { namespace_id: '428871001', simple: { limit: 10, period: 60 } } },
-  bindings: { GEMINI_API_KEY: 'local-test-key' },
+  bindings: { GEMINI_API_KEY: 'local-test-key', TESTER_SECRET: 'local-tester-secret' },
   outboundService: async request => {
     assert.equal(new URL(request.url).hostname, 'generativelanguage.googleapis.com')
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ product }) }] } }] },
@@ -72,7 +72,16 @@ try {
   const failed = await request('register', { body: { ...credentials, email: 'rollback@example.com' } })
   assert.equal(failed.status, 503)
   assert.equal((await database.prepare('SELECT COUNT(*) AS n FROM users').first()).n, 1)
-  console.log('Native runtime check passed: auth, D1 rollback, authenticated lookup, atomic deduction, insufficient credits, and provider refund.')
+  await database.prepare('DROP TRIGGER fail_session;').run()
+  const tester = await runtime.dispatchFetch('https://example.com/auth/register/tester', {
+    method: 'POST', headers: { 'X-Tester-Secret': 'local-tester-secret' },
+  })
+  assert.equal(tester.status, 201, await tester.clone().text())
+  const testerAccount = await tester.json()
+  assert.deepEqual(testerAccount.user, { id: 2, email: 'doIHaveItTest1@test.com', credits: 600 })
+  assert.match(testerAccount.password, /^[A-Za-z0-9_-]{8}$/)
+  assert.equal((await request('me', { token: testerAccount.token })).status, 200)
+  console.log('Native runtime check passed: account and tester registration, D1 rollback, authenticated lookup, deduction, and refund.')
 } finally {
   await runtime.dispose()
 }

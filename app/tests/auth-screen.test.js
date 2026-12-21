@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../src/screens/auth/auth.js', import.meta.u
   .replace(/^import .*\r?\n/gm, '').replace('export function mountAuthScreen', 'function mountAuthScreen')
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-function mount(mode = 'login', signIn = async () => {}) {
+function mount(mode = 'login', signIn = async () => {}, signInAsTester = async () => {}) {
   const nodes = new Map()
   const node = selector => {
     if (!nodes.has(selector)) {
@@ -21,7 +21,7 @@ function mount(mode = 'login', signIn = async () => {}) {
         },
         emit: (event = 'click') => listeners.get(event)?.({ preventDefault() {} }),
         setAttribute(name, value) { this.attributes[name] = value },
-        removeAttribute(name) { delete this.attributes[name] }, focus() {}, remove() {},
+        removeAttribute(name) { delete this.attributes[name] }, focus() {}, remove() {}, querySelector: node,
       })
     }
     return nodes.get(selector)
@@ -29,8 +29,12 @@ function mount(mode = 'login', signIn = async () => {}) {
   const calls = []
   const navigations = []
   let authenticated = 0
-  const context = { html: '', AbortController, validateCredentials,
-    auth: { signIn: (...args) => { calls.push(args); return signIn(...args) } } }
+  const context = { html: '', AbortController, validateCredentials, testerRegistrationEnabled: true,
+    createPopup(dialog, { closeButtons, onClose }) {
+      closeButtons[0].addEventListener('click', () => { dialog.open = false; onClose() }, { signal: new AbortController().signal })
+      return { open() { dialog.open = true }, destroy() { dialog.open = false } }
+    },
+    auth: { signIn: (...args) => { calls.push(args); return signIn(...args) }, signInAsTester } }
   runInNewContext(source + '\nthis.mount = mountAuthScreen', context)
   const unmount = context.mount({ querySelector: () => ({ querySelector: node, remove() {} }) }, {
     mode, navigate: name => navigations.push(name), onAuthenticated: () => { authenticated++ },
@@ -47,11 +51,32 @@ test('login and registration link to each other and only registration requires c
   for (const mode of ['login', 'register']) {
     const ui = mount(mode)
     assert.equal(ui.node('.auth-confirm').hidden, mode === 'login')
+    assert.equal(ui.node('.auth-tester').hidden, mode === 'register')
     assert.equal(ui.node('#auth-confirm-password').required, mode === 'register')
     ui.node('.auth-switch').emit()
     assert.equal(ui.navigations[0], mode === 'login' ? 'register' : 'login')
     ui.unmount()
   }
+})
+
+test('tester sign-in shows credentials before opening Collections and ignores repeated clicks', async () => {
+  let calls = 0
+  const user = { id: 1, email: 'doIHaveItTest1@test.com', credits: 600 }
+  const ui = mount('login', undefined, async () => { calls++; return { user, password: 'Abc_123-' } })
+  ui.node('.auth-tester').emit()
+  ui.node('.auth-tester').emit()
+  await settle()
+  assert.equal(calls, 1)
+  assert.equal(ui.node('.auth-tester-dialog').open, true)
+  assert.match(ui.node('#auth-tester-title').textContent, /600 credits/)
+  assert.equal(ui.node('.auth-tester-email').textContent, user.email)
+  assert.equal(ui.node('.auth-tester-password').textContent, 'Abc_123-')
+  assert.deepEqual(ui.navigations, [])
+  ui.node('.auth-tester-continue').emit()
+  assert.equal(ui.authenticated, 1)
+  assert.deepEqual(ui.navigations, ['collections'])
+  ui.unmount()
+  assert.equal(ui.node('.auth-tester-password').textContent, '')
 })
 
 test('empty fields and mismatched confirmation display errors without starting requests', () => {

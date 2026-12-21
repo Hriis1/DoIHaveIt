@@ -1,13 +1,11 @@
 import isEmail from 'validator/lib/isEmail.js'
 import { respond } from '../http.js'
 import { AuthError } from '../auth/errors.js'
-import { createSessionToken, hashPassword, hashSessionToken, verifyPassword } from '../auth/credentials.js'
+import { hashPassword, hashSessionToken, verifyPassword } from '../auth/credentials.js'
 import { createAuthRepository } from '../repositories/authRepo.js'
-import { readSessionToken } from '../auth/session.js'
+import { createSessionCredentials, readSessionToken, sqlDate } from '../auth/session.js'
 import { deleteRevenueCatCustomer } from '../revenuecat.js'
 
-const sessionDuration = 30 * 24 * 60 * 60 * 1000
-const sqlDate = date => date.toISOString().slice(0, 19).replace('T', ' ')
 const jsonResponse = (body, status = 200, headers = {}) => respond(JSON.stringify(body), {
   status,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
@@ -77,10 +75,11 @@ export async function handleAuth(request, env, action) {
       const { success } = await env.AUTH_RATE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })
       if (!success) return jsonResponse({ error: 'Too many attempts. Please try again later.' }, 429, { 'Retry-After': '60' })
       const { email, password } = await readCredentials(request)
-      const token = createSessionToken()
-      const tokenHash = hashSessionToken(token)
-      const expiresAt = sqlDate(new Date(Date.now() + sessionDuration))
+      const { token, tokenHash, expiresAt } = createSessionCredentials()
       if (action === 'register') {
+        if (/^doihaveittest[1-9][0-9]*@test\.com$/.test(email)) {
+          throw new AuthError('This email is reserved for tester accounts.', 400)
+        }
         const user = await repository.registerUser({ email, passwordHash: hashPassword(password), tokenHash, expiresAt })
         return jsonResponse({ user, token }, 201)
       }

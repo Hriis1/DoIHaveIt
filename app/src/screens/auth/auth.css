@@ -6,6 +6,8 @@
 .auth-fields input[aria-invalid="true"] { border-color: var(--danger); }
 .auth-password-help { color: var(--muted); font-size: 13px; margin: 10px 0; }
 .auth-submit { width: 100%; margin-top: 22px; }
+.auth-tester { width: 100%; margin-top: 12px; }
+.auth-tester-credentials { overflow-wrap: anywhere; user-select: text; }
 .auth-switch { width: 100%; }
 .auth-status { color: var(--muted); font-size: 13px; min-height: 20px; margin: 10px 0; }
 .auth-startup { color: var(--muted); }

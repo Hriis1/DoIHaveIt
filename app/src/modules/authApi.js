@@ -1,4 +1,7 @@
 const baseUrl = 'https://doihaveit-api.hrishd.workers.dev/auth'
+const buildTesterSecret = import.meta.env?.VITE_TESTER_SECRET?.trim()
+
+export const testerRegistrationEnabled = Boolean(buildTesterSecret)
 
 export class AuthRequestError extends Error {
   constructor(message, status = 0) {
@@ -7,9 +10,11 @@ export class AuthRequestError extends Error {
   }
 }
 
-export function createAuthApi(request = fetch) {
+export function createAuthApi(request = fetch, testerSecret = buildTesterSecret) {
   return async function requestAuth(action, { credentials, token, signal } = {}) {
     signal?.throwIfAborted()
+    const registeringTester = action === 'register/tester'
+    if (registeringTester && !testerSecret) throw new AuthRequestError('Tester registration is unavailable.')
     const controller = new AbortController()
     const abort = () => controller.abort(signal.reason)
     signal?.addEventListener('abort', abort, { once: true })
@@ -18,6 +23,7 @@ export function createAuthApi(request = fetch) {
       const response = await request(`${baseUrl}/${action}`, {
         method: action === 'me' ? 'GET' : 'POST',
         headers: { ...(credentials ? { 'Content-Type': 'application/json' } : {}),
+          ...(registeringTester ? { 'X-Tester-Secret': testerSecret } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         ...(credentials ? { body: JSON.stringify(action === 'delete' ? { password: credentials.password }
           : { email: credentials.email, password: credentials.password }) } : {}),
@@ -39,11 +45,16 @@ export function createAuthApi(request = fetch) {
       const user = result?.user
       if (!user || !Number.isSafeInteger(user.id) || user.id <= 0 || typeof user.email !== 'string' || !user.email.trim()
           || !Number.isSafeInteger(user.credits) || user.credits < 0
-          || (action !== 'me' && (typeof result.token !== 'string' || !/^[a-f0-9]{64}$/.test(result.token)))) {
+          || (action !== 'me' && (typeof result.token !== 'string' || !/^[a-f0-9]{64}$/.test(result.token)))
+          || (registeringTester && (typeof result.password !== 'string' || !/^[A-Za-z0-9_-]{8}$/.test(result.password)))) {
         throw new AuthRequestError('The server returned invalid account data. Please try again.')
       }
       signal?.throwIfAborted()
-      return { user: { id: user.id, email: user.email, credits: user.credits }, ...(action !== 'me' ? { token: result.token } : {}) }
+      return {
+        user: { id: user.id, email: user.email, credits: user.credits },
+        ...(action !== 'me' ? { token: result.token } : {}),
+        ...(registeringTester ? { password: result.password } : {}),
+      }
     } catch (error) {
       signal?.throwIfAborted()
       if (error instanceof AuthRequestError) throw error

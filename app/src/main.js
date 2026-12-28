@@ -39,6 +39,7 @@ const screens = { collections: mountCollectionsScreen, collection: mountCollecti
   register: (container, options) => mountAuthScreen(container, { ...options, mode: 'register' }) }
 let unmountScreen
 let canAccessApp = false
+let showAds = true
 const navigation = createNavigation(renderScreen)
 
 if (Capacitor.getPlatform() === 'android') {
@@ -52,7 +53,8 @@ if (isNative) {
   }).catch(error => console.warn('Could not register balance refresh:', error))
 }
 
-function showCreditBalance(user) {
+function updateSessionUser(user) {
+  showAds = user?.is_tester !== 1
   creditBadge.hidden = !user
   if (!user) return
   const amount = user.credits.toLocaleString()
@@ -60,7 +62,10 @@ function showCreditBalance(user) {
   creditBadge.ariaLabel = `Credit balance: ${amount}. Add credit`
 }
 
-auth.subscribeCreditBalance(showCreditBalance)
+auth.subscribeCreditBalance(user => {
+  updateSessionUser(user)
+  void bannerAds.setEnabled(canAccessApp && Boolean(user) && showAds)
+})
 
 // Dismiss the shared dropdown when leaving it or selecting an entry
 document.addEventListener('pointerdown', event => {
@@ -113,15 +118,15 @@ function renderScreen(name, parameters) {
   if (unmountScreen) unmountScreen()
   appMenu.open = false
   appMenu.hidden = isAuth
-  if (isAuth) showCreditBalance(null)
+  if (isAuth) updateSessionUser(null)
   document.querySelector('.brand').disabled = isAuth
   app.dataset.screen = name
-  void bannerAds.setEnabled(!isAuth)
+  void bannerAds.setEnabled(!isAuth && showAds)
   unmountScreen = mountScreen(container, { ...parameters, isNative, databaseReady, navigate: showScreen, goBack,
     onAuthenticated: user => {
       navigation.clear()
       canAccessApp = true
-      showCreditBalance(user)
+      updateSessionUser(user)
     } })
   window.scrollTo(0, 0)
 }
@@ -139,7 +144,7 @@ async function startSession() {
     await databaseReady
     const session = await auth.restoreSession()
     canAccessApp = session.state === 'authenticated' || session.state === 'offline'
-    showCreditBalance(session.user)
+    updateSessionUser(session.user)
     showScreen(canAccessApp ? 'collections' : 'login', { message: session.message })
   } catch (error) {
     container.innerHTML = '<section class="auth-startup"><p class="error" role="alert"></p><button class="primary-button auth-retry" type="button">Try again</button><button class="secondary-button auth-login" type="button">Log in</button></section>'
